@@ -73,7 +73,7 @@ function fmtBackendTime(ms, t) {
 function fmtOffsetMs(v) {
 	if (typeof v !== 'number' || !isFinite(v))
 		return '-';
-	return (v >= 0 ? '+' : '') + v.toFixed(1) + ' ms';
+	return (v >= 0 ? '+' : '') + v.toFixed(1).replace('.', ',') + ' мс';
 }
 
 function splitNtpServers(value) {
@@ -91,8 +91,8 @@ function ntpStatusNode(t) {
 	var enabled = t.enabled !== false;
 	var warn = !synced && enabled;
 	var title = synced
-		? (_('NTP синхронизировано') + (t.stale ? _(' (результат устарел, идёт повторная попытка)') : ''))
-		: (enabled ? _('Ещё не синхронизировано (используются часы устройства)') : _('Синхронизация NTP отключена (используются часы устройства)'));
+		? (_('Время синхронизировано по NTP') + (t.stale ? _(' (данные устарели, повторяем запрос)') : ''))
+		: (enabled ? _('Время ещё не синхронизировано. Используются часы устройства.') : _('Синхронизация по NTP отключена. Используются часы устройства.'));
 	if (enabled && t.syncing && !synced)
 		title = _('Синхронизация времени по NTP…');
 	var tz = t.timezone || 'Asia/Shanghai';
@@ -115,7 +115,7 @@ function ntpStatusNode(t) {
 	if (synced) {
 		rows.push(kv(_('Сервер'), t.server || '-', { mono: true }));
 		rows.push(kv(_('Смещение'), fmtOffsetMs(t.offsetMs), { mono: true }));
-		rows.push(kv(_('Задержка (RTT)'), typeof t.rttMs === 'number' ? t.rttMs.toFixed(1) + ' ms' : '-', { mono: true }));
+		rows.push(kv(_('Задержка (RTT)'), typeof t.rttMs === 'number' ? t.rttMs.toFixed(1).replace('.', ',') + ' мс' : '-', { mono: true }));
 		rows.push(kv(_('Стратум'), String(t.stratum || '-')));
 		rows.push(kv(_('Последняя синхронизация'), fmtBackendTime(t.lastSyncAtMs, t), { mono: true, error: false }));
 	}
@@ -692,6 +692,7 @@ function injectFrostedGlassTheme() {
 		}
 		.fm350-service-page .cbi-value-field {
 			flex: 1 !important;
+			min-width: 0;
 		}
 
 		/* ---------------- IMEI 高危区域专属毛玻璃样式 ---------------- */
@@ -783,6 +784,7 @@ function injectFrostedGlassTheme() {
 		/* 输入框与选择控件优化 */
 		.fm350-service-page input[type="text"],
 		.fm350-service-page select {
+			max-width: 100%;
 			background: rgba(255, 255, 255, 0.92) !important;
 			border: 1px solid var(--fm-glass-border-subtle) !important;
 			border-radius: 11px !important;
@@ -910,11 +912,12 @@ function injectFrostedGlassTheme() {
 		.fm350-service-page .fm350-ntp-kv-list {
 			display: flex;
 			flex-direction: column;
+			container-type: inline-size;
 			padding: 7px 13px 8px;
 		}
 		.fm350-service-page .fm350-ntp-kv {
 			display: grid;
-			grid-template-columns: 4.7em minmax(0, 1fr);
+			grid-template-columns: 40% minmax(0, 1fr);
 			gap: 8px;
 			align-items: baseline;
 			padding: 4px 0;
@@ -925,11 +928,20 @@ function injectFrostedGlassTheme() {
 			padding-bottom: 2px;
 		}
 		.fm350-service-page .fm350-ntp-k {
+			min-width: 0;
 			font-size: 0.74rem;
 			font-weight: 500;
 			color: #64748b;
 			line-height: 1.5;
-			white-space: nowrap;
+			white-space: normal;
+			overflow-wrap: anywhere;
+		}
+		/* 以卡片实际可用宽度为准，窄栏下让数值独占一行。 */
+		@container (max-width: 280px) {
+			.fm350-service-page .fm350-ntp-kv {
+				grid-template-columns: minmax(0, 1fr);
+				gap: 2px;
+			}
 		}
 		.fm350-service-page .fm350-ntp-v {
 			min-width: 0;
@@ -1282,7 +1294,7 @@ return view.extend({
 		o.rmempty = true;
 
 		o = s.option(form.Flag, 'data_guard', _('Контроль и самовосстановление канала данных'),
-			_('Если у сетевого интерфейса «tx_errors постоянно растут, а tx_packets стоят» (stall конечной точки данных RNDIS), '
+			_('Если передача данных по RNDIS остановилась (tx_errors растёт, а tx_packets не меняется), '
 				+ 'поочерёдно применяются три ступени: «сброс сетевого интерфейса → переподключение → перезагрузка модема» с паузой 5 минут между ступенями'));
 		o.default = '1';
 		o.rmempty = false;
@@ -1293,14 +1305,14 @@ return view.extend({
 		o.default = '3';
 		o.depends('data_guard', '1');
 
-		o = s.option(form.ListValue, 'unbound_policy', _('Самовосстановление при непривязанном RNDIS'),
-			_('Если на стороне модема «TX постоянно растёт, а rx_packets всегда 0», значит RNDIS не привязан к PDN. '
-				+ 'С сопутствующей прошивкой (atproxy 2.3.0) привязка выполняется внутри модема автоматически; '
-				+ 'без неё нельзя навсегда отключать самовосстановление на стороне хоста, иначе реальные сбои тоже перестанут устраняться. '
-				+ 'При любой из трёх стратегий обслуживание субинтерфейса IPv6 подавляется, без периодических колебаний'));
-		o.value('auto', _('auto (ждать привязки сопутствующей прошивкой, по тайм-ауту вернуть самовосстановление; рекомендуется)'));
-		o.value('assisted', _('assisted (сопутствующая прошивка есть, постоянно подавлять самовосстановление хоста)'));
-		o.value('legacy', _('legacy (без сопутствующей прошивки, сохранить ступенчатое самовосстановление хоста)'));
+		o = s.option(form.ListValue, 'unbound_policy', _('Восстановление связи без привязки RNDIS'),
+			_('Если TX растёт, а rx_packets остаётся равным нулю, RNDIS не привязан к PDN. '
+				+ 'В режиме auto роутер ждёт привязки со стороны модема и по истечении заданного времени сам восстанавливает связь. '
+				+ 'В режиме assisted за привязку отвечает прошивка модема с atproxy 2.3.0, а роутер не вмешивается. '
+				+ 'В режиме legacy роутер сразу использует поэтапное восстановление. Во всех режимах до привязки обслуживание субинтерфейса IPv6 приостановлено.'));
+		o.value('auto', _('auto — с ожиданием (рекомендуется)'));
+		o.value('assisted', _('assisted — отвечает модем'));
+		o.value('legacy', _('legacy — отвечает роутер'));
 		o.default = 'auto';
 		o.rmempty = false;
 
@@ -1492,8 +1504,8 @@ return view.extend({
 		s = m.section(form.NamedSection, 'main', 'fm350', _('Интерфейс IPv6'));
 		s.description = _('По умолчанию используется режим dhcpv6: odhcp6c от netifd принимает RA/'
 			+ 'DHCPv6 в пользовательском пространстве, не зависит от accept_ra ядра и может делегировать префикс /64 в LAN. '
-			+ 'Режим ra настраивается ядром автоматически по RA оператора; режим static статически записывает адрес модема с маской /128; '
-			+ 'off — IPv6 не используется. Изменения вступают в силу после переподключения (или перезапуска службы).');
+			+ 'В режиме ra ядро получает параметры из RA оператора. В режиме static плагин задаёт адрес модема с маской /128. '
+			+ 'В режиме off плагин не управляет IPv6. Изменения вступают в силу после переподключения или перезапуска службы.');
 		s.anonymous = false;
 
 		o = s.option(form.Flag, 'ipv6', _('Включить субинтерфейс IPv6'),
@@ -1507,11 +1519,11 @@ return view.extend({
 				+ 'и может делегировать префикс /64 в LAN; '
 				+ 'ra: ядро настраивается автоматически по RA оператора; '
 				+ 'static: адрес модема статически записывается с маской /128 и добавляется маршрут по умолчанию без шлюза; '
-				+ 'off: IPv6 не используется'));
+				+ 'off — плагин не управляет IPv6'));
 		o.value('dhcpv6', _('dhcpv6 (через odhcp6c, возможно делегирование префикса в LAN)'));
 		o.value('ra', _('ra (ядро настраивается по RA оператора)'));
 		o.value('static', _('static (адрес модема записывается статически)'));
-		o.value('off', _('off (IPv6 не используется)'));
+		o.value('off', _('off (плагин не управляет IPv6)'));
 		o.default = 'dhcpv6';
 		o.rmempty = false;
 		o.depends('ipv6', '1');
@@ -1544,12 +1556,11 @@ return view.extend({
 
 		/* ---------------- 三、AT 串口管理 ---------------- */
 		s = m.section(form.NamedSection, 'main', 'fm350', _('Управление AT-портом'));
-		s.description = _('Плагин монопольно владеет AT-портом: пока работает fm350d, он удерживает порт и берёт исключительную блокировку, '
-			+ 'поэтому другие программы с такой же блокировкой не смогут обращаться к нему параллельно; если процесс откроет порт в обход блокировки, его PID будет показан в строке состояния ниже. '
-			+ 'Для портов-кандидатов показываются драйвер ядра и результат проверки занятости. ★ отмечены стабильные пути: '
-			+ 'при наличии udev это /dev/serial/by-id/… (с серийным номером USB); '
-			+ 'в минимальных прошивках (без udev) путь выводится из физической топологии USB в sysfs ядра (вида usb-usb2-2-1:1.6). '
-			+ 'Оба варианта указывают на один физический интерфейс и остаются действительными при сдвиге нумерации ttyUSB после повторной энумерации USB — рекомендуется выбирать их в первую очередь. '
+		s.description = _('Пока служба fm350d работает, она держит AT-порт открытым. Другие программы, которые проверяют блокировку порта, не смогут использовать его одновременно. '
+			+ 'Если другой процесс откроет порт в обход блокировки, его PID появится в строке состояния ниже. '
+			+ 'Для каждого порта указаны драйвер ядра и сведения о занятости. Рекомендуем выбирать пути с отметкой ★. '
+			+ 'Они остаются действительными при изменении нумерации ttyUSB. С udev используется путь /dev/serial/by-id/… с серийным номером USB. '
+			+ 'Без udev путь определяется по расположению устройства в дереве USB в sysfs (например, usb-usb2-2-1:1.6). '
 			+ 'Изменение порта вступает в силу сразу после сохранения.');
 
 		/* 扫描失败或未发现候选端口时，给出显式诊断与操作指引，
@@ -1723,7 +1734,7 @@ return view.extend({
 				return E('div', { 'class': 'fm350-hold-badge' },
 					_('На этом устройстве стабильные пути недоступны: бэкенд не нашёл созданный udev '
 						+ '/dev/serial/by-id и не смог вывести идентификатор топологии USB из sysfs. '
-						+ 'В этом случае выбирайте порт с пометкой «вероятно FM350»; если после повторной энумерации USB '
+						+ 'В этом случае выбирайте порт с пометкой «вероятно FM350»; если после повторного обнаружения USB-устройства '
 						+ 'нумерация ttyUSB сдвинется и связь пропадёт, просто сохраните порт заново.'));
 			};
 		}
@@ -1765,19 +1776,19 @@ return view.extend({
 		};
 
 		o = s.option(form.DummyValue, '_at_hold', _('Текущее состояние AT-порта'));
-		o.description = _('Телеметрия в реальном времени: длительность непрерывного исключительного удержания, счётчики открытий и освобождений, наличие конкурирующих процессов');
+		o.description = _('Как долго fm350d удерживает порт, сколько раз открывал и освобождал его и какие ещё процессы используют порт.');
 		o.rawhtml = true;
 		o.cfgvalue = function() {
 			var hold = atStats.open === true
-				? (_('Порт удерживается исключительно: ') + (atStats.held_secs || 0) + _(' с'))
+				? (_('Порт открыт уже ') + (atStats.held_secs || 0) + _(' с'))
 				: _('Ещё не открыт (активируется при первом запросе связи)');
 
 			var others = atStats.other_pids || [];
 			var isWarn = others.length > 0;
 			var excl = atStats.open !== true ? ''
 				: (others.length
-					? _(' | Внимание: порт занят другими процессами (шт.: ') + others.length + _(', PID: ') + others.join(', ') + _(') — исключительность нарушена!')
-					: _(' | Исключительность соблюдается: конкурирующих процессов нет'));
+					? _(' | Других процессов на порту — ') + others.length + _(' (PID ') + others.join(', ') + _('). Монопольный доступ нарушен!')
+					: _(' | Другие процессы не используют порт'));
 
 			var statsText = _(' | Всего открытий: ') + (atStats.opens || 0) + _(', освобождений: ') + (atStats.releases || 0);
 			return E('div', { 'class': 'fm350-hold-badge' + (isWarn ? ' is-warn' : '') }, hold + excl + statsText);
@@ -1795,7 +1806,7 @@ return view.extend({
 
 		/* ---------------- 四、模组控制指令 ---------------- */
 		s = m.section(form.NamedSection, 'main', 'fm350', _('Управление модемом'));
-		s.description = _('Часто используемые команды управления. Переключатель «Мобильная сеть» действует сразу после нажатия; после смены режима USB модем заново определяется в системе (повторная энумерация), это занимает около 20–30 секунд.');
+		s.description = _('Часто используемые команды управления. Переключатель «Мобильная сеть» действует сразу после нажатия; после смены режима USB модем заново определяется в системе, это занимает около 20–30 секунд.');
 
 		o = s.option(form.DummyValue, '_radio', _('Мобильная сеть'));
 		o.rawhtml = true;
@@ -1851,7 +1862,7 @@ return view.extend({
 				return ui.addNotification(null, E('p', _('Этот режим уже активен, повторная отправка не требуется')), 'info');
 
 			return api.usbmode(mode).then(function(res) {
-				notify(res, _('Режим USB переключён, модем заново определяется в системе (повторная энумерация); связь восстановится примерно через 20–30 секунд'));
+				notify(res, _('Режим USB переключён, модем заново определяется в системе; связь восстановится примерно через 20–30 секунд'));
 			});
 		};
 
@@ -1941,7 +1952,7 @@ return view.extend({
 		o = s.option(form.DummyValue, '_imei', _('Идентификатор IMEI'));
 		o.cfgvalue = function() { return info.imei || '-'; };
 
-		o = s.option(form.DummyValue, '_fw', _('Прошивка baseband модема'));
+		o = s.option(form.DummyValue, '_fw', _('Прошивка модема'));
 		o.cfgvalue = function() { return info.firmware || '-'; };
 
 		o = s.option(form.DummyValue, '_usbnow', _('Текущий режим USB'));
@@ -2083,13 +2094,13 @@ return view.extend({
 						E('code', {}, curPort)
 					]),
 					E('div', { 'class': 'fm350-chip-badge' }, [
-						_('Исключительная блокировка'),
+						_('Монопольный доступ'),
 						isExclOk
-							? E('span', { 'style': 'color:#10b981;font-weight:700;' }, _('Захват в порядке'))
+							? E('span', { 'style': 'color:#10b981;font-weight:700;' }, _('Активен'))
 							: E('span', { 'style': 'color:#f59e0b;font-weight:700;' }, _('Требует внимания'))
 					]),
 					E('div', { 'class': 'fm350-chip-badge' }, [
-						_('Прошивка baseband'),
+						_('Прошивка модема'),
 						E('code', {}, info.firmware || '-')
 					])
 				])

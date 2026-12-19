@@ -37,7 +37,7 @@
 	},
 
 	"admin/modem/fm350/network": {
-		"title": "Сеть и блокировка диапазонов",
+		"title": "Сеть и выбор диапазонов",
 		"order": 30,
 		"action": {
 			"type": "view",

@@ -524,7 +524,7 @@ pub fn list_ports(cfg: &Config, probe: bool) -> Vec<PortCandidate> {
         // 标注「等待重枚举」—— 正对应「sysfs 已注册但 devtmpfs 节点尚未创建」
         // 的热插拔瞬间，前端可据此区分。
         if !std::fs::metadata(&p.path).is_ok() {
-            p.note = "Устройство отсутствует (ожидание повторной энумерации модема)".to_string();
+            p.note = "Устройство отсутствует. Ожидание повторного обнаружения модема".to_string();
             continue;
         }
 

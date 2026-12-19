@@ -93,8 +93,8 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
         }
         let v: u32 = t.parse().map_err(|_| {
             format!(
-                "Позиция № {} — это <PreferredAct{}>; она должна быть целым числом или пустой, текущее значение {:?}. \
-                 Аргументы диапазонов записываются с 4-й позиции, например 20,6,3,5078 или 20,,,5078",
+                "В позиции {} (<PreferredAct{}>) укажите целое число или оставьте поле пустым. Получено {:?}. \
+                 Указывайте диапазоны начиная с 4-й позиции, например 20,6,3,5078 или 20,,,5078",
                 i + 1,
                 i,
                 t
@@ -102,8 +102,8 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
         })?;
         if !GTACT_PREFS.contains(&v) {
             return Err(format!(
-                "<PreferredAct{}>={} недопустимо: руководство допускает только 2(WCDMA) / 3(LTE) / 6(NR-RAN). \
-                 Если имелась в виду блокировка диапазона, перенесите значение на позицию после 4-й",
+                "Недопустимое значение <PreferredAct{}>={}. Выберите 2 (WCDMA), 3 (LTE) или 6 (NR-RAN). \
+                 Указывайте диапазоны начиная с 4-й позиции, например 20,6,3,5078 или 20,,,5078",
                 i, v
             ));
         }
@@ -131,8 +131,7 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
         if let Some(p) = p1 {
             if !acts.contains(&p) {
                 return Err(format!(
-                    "<PreferredAct1>={} не входит в комбинацию режимов для <rat>={} (по руководству Selected parameter must be a part of <Act>; \
-                     допустимое множество {:?})",
+                    "<PreferredAct1>={} недоступен для <rat>={}. Допустимые значения {:?}",
                     p, rat, acts
                 ));
             }
@@ -156,8 +155,9 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
         );
         if !ok {
             return Err(format!(
-                "Для трёх режимов (rat=20) комбинация PreferredAct ({:?},{:?}) отсутствует в таблице RAT Combination Table руководства; модем вернёт rejected",
-                p1, p2
+                "Модем отклонит команду с параметрами 20,{},{}. Для rat=20 такое сочетание приоритетов PreferredAct не предусмотрено руководством",
+                tok(1),
+                tok(2)
             ));
         }
     }
@@ -205,7 +205,7 @@ pub fn lock_cell(at: &AtHandle, cfg: &Config, args: &[String]) -> AtResult<Vec<(
     }
     if !matches!(args[0].trim(), "1" | "0") {
         return Err(format!(
-            "Первый аргумент AT+EMMCHLCK может быть только 1 (заблокировать) или 0 (отменить); текущее значение {:?}",
+            "Первый аргумент AT+EMMCHLCK может быть только 1 (привязать к соте) или 0 (вернуть автовыбор). Текущее значение {:?}",
             args[0].trim()
         ));
     }
@@ -433,6 +433,9 @@ mod tests {
         // 非法：旧版 BAND_PRESETS 的形状 —— 频段被当成了 PreferredAct
         let e = validate_gtact(&s(&["20", "5041", "5078", "5079"])).unwrap_err();
         assert!(e.contains("PreferredAct1"), "{}", e);
+        assert!(e.contains("начиная с 4-й позиции"), "{}", e);
+        let e = validate_gtact(&s(&["20", "n78"])).unwrap_err();
+        assert!(e.contains("начиная с 4-й позиции"), "{}", e);
         // 手册 Note 3：三模下 (2,2) 不在 RAT Combination Table 内
         assert!(validate_gtact(&s(&["20", "2", "2"])).is_err());
         // (未指定, 3) 同样不在表内：表里只有 (2/3/6, 未指定) 与成对的六种组合
@@ -492,7 +495,7 @@ mod tests {
         .unwrap_err();
         assert!(e.contains("CRLF"), "{}", e);
         let e = lock_cell(&at, &cfg, &s(&["2", "11"])).unwrap_err();
-        assert!(e.contains("1 (заблокировать) или 0"), "{}", e);
+        assert!(e.contains("1 (привязать к соте) или 0"), "{}", e);
         let e = lock_cell(&at, &cfg, &s(&["1", "11", "0", "n78"])).unwrap_err();
         assert!(e.contains("неотрицательным целым числом"), "{}", e);
         // 取消路径 `0` 应通过参数校验（其后错误来自 AT 口，而非校验）

@@ -372,7 +372,7 @@ pub fn ssh_bootstrap() -> Result<String, String> {
         );
     }
     if !adb_online() {
-        return Err("Устройство ADB не в сети, внедрить открытый ключ невозможно".into());
+        return Err("Устройство ADB не в сети. Установить открытый ключ невозможно".into());
     }
     if !real(&format!("[ -f {k} ]", k = CLIENT_KEY)).0 {
         let (ok, out) = real(&format!(
@@ -398,9 +398,9 @@ pub fn ssh_bootstrap() -> Result<String, String> {
         pk = pk
     ));
     if !ok {
-        return Err(format!("Не удалось внедрить открытый ключ: {}", out));
+        return Err(format!("Не удалось установить открытый ключ: {}", out));
     }
-    Ok("Открытый ключ на месте (идемпотентное внедрение)".into())
+    Ok("Открытый ключ SSH установлен на модеме".into())
 }
 
 /// 经 SSH 通道（adb forward → 模组 dropbear，密钥免密）下发 shell 命令。
@@ -414,7 +414,7 @@ pub fn ssh_exec(cfg: &crate::config::Config, cmd: &str) -> Result<String, String
     }
     if !real(&format!("[ -f {k} ]", k = CLIENT_KEY)).0 {
         return Err(
-            "Открытый ключ SSH ещё не внедрён; сначала нажмите «Внедрить открытый ключ SSH»".into(),
+            "Открытый ключ SSH ещё не установлен. Нажмите «Установить открытый ключ SSH»".into(),
         );
     }
     let (ok, out) = real(&format!(

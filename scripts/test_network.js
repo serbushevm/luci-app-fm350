@@ -9,6 +9,7 @@
 //   4. 频段编码解码（NR "50"+n / LTE 100+n / UMTS 1..10 / 非法值）
 //   5. NR-ARFCN 两段栅格与重叠频段标注
 //   6. 前后端一致性：本文件内嵌的 Rust 等价实现逐项对拍
+//   7. SIM 卡槽文案、单条 SMS 编码长度和频段校验提示
 'use strict';
 
 var fs = require('fs');
@@ -241,7 +242,7 @@ if (ss < 0 || se < 0 || se < ss) {
 var simSlotText = (0, eval)('(function(){ var _ = function(s){ return s; }; ' +
   STATUS_SRC.slice(ss, se) + '\n return simSlotText; })()');
 eq('SIM 卡槽 0/SUB1/无服务', simSlotText('0,"SUB1","NO SERVICE"'),
-  'Слот 0 (физическая SIM) · SUB1 · Нет сервиса');
+  'Слот 0 (физическая SIM) · SUB1 · Нет сети');
 eq('SIM 卡槽 1/SUB2/5G', simSlotText('1, "SUB2", "N"'),
   'Слот 1 (eSIM) · SUB2 · 5G');
 eq('SIM 卡槽 L=4G', simSlotText('0,"SUB1","L"'), 'Слот 0 (физическая SIM) · SUB1 · 4G');
@@ -251,6 +252,33 @@ eq('SIM 卡槽未知服务态保留原文', simSlotText('0,"SUB1","ROAMING"'),
 eq('SIM 卡槽空值', simSlotText(''), '');
 eq('SIM 卡槽非法值保留原文', simSlotText('garbage'), 'garbage');
 eq('SIM 卡槽非法卡槽号保留原文', simSlotText('2,"SUB1","L"'), '2,"SUB1","L"');
+
+/* ---------------- 8. 共用解析模块 ---------------- */
+// 模拟 LuCI 的类导出，直接运行 parse.js，避免复制实现。
+var parseSrc = fs.readFileSync(path.join(ROOT, 'htdocs/luci-static/resources/fm350/parse.js'), 'utf8');
+var parse = require('vm').compileFunction(parseSrc, ['L'])({ Class: { extend: function (api) { return api; } } });
+function smsSize(text, encoding, used, limit) {
+  var size = parse.smsLength(text);
+  eq('短信计数 ' + encoding + ' ' + used, [size.encoding, size.used, size.limit].join('/'),
+    [encoding, used, limit].join('/'));
+}
+smsSize('A'.repeat(160), 'GSM-7', 160, 160);
+smsSize('A'.repeat(161), 'GSM-7', 161, 160);
+smsSize('¤\n\r', 'GSM-7', 3, 160);
+smsSize('{}[]^\\~|€', 'GSM-7', 18, 160);
+smsSize('€'.repeat(80), 'GSM-7', 160, 160);
+smsSize('€'.repeat(80) + 'X', 'GSM-7', 161, 160);
+smsSize('Я'.repeat(70), 'UCS-2', 70, 70);
+smsSize('Я'.repeat(71), 'UCS-2', 71, 70);
+smsSize('🙂'.repeat(35), 'UCS-2', 70, 70);
+smsSize('🙂'.repeat(36), 'UCS-2', 72, 70);
+smsSize('€Я', 'UCS-2', 2, 70);
+smsSize('\x1b', 'UCS-2', 1, 70);
+['lte', 'nr'].forEach(function (kind) {
+  var message = '';
+  try { parse.toLockLists(kind, 3, []); } catch (e) { message = e.message; }
+  eq(kind + ' 空频段提示', message, 'Укажите хотя бы один допустимый диапазон ' + kind.toUpperCase());
+});
 
 console.log('');
 console.log('test_network.js: ' + pass + ' passed, ' + fail + ' failed');

@@ -497,9 +497,25 @@ var Parse = (function () {
 		return d ? d.getTime() : null;
 	};
 
-	/* ================= 短信 PDU 解码（3GPP TS 23.040） ================= */
+	/* ================= 短信长度与 PDU 解码（3GPP TS 23.040） ================= */
 
 	var GSM7_ALPHABET = '@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\x1bÆæßÉ !"#¤%&\'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà';
+
+	/* 与 rust/src/sms/gsm7.rs 的发送表一致。扩展字符需要 ESC，占两个 septet。
+	 * 任一字符无法编码时，整条改用 UCS-2，JS 的 length 正好是 UTF-16 码元数。 */
+	var GSM7_BASIC = GSM7_ALPHABET.replace('\x1b', '');
+	var GSM7_EXTENDED = '{}[]^\\~|€';
+	api.smsLength = function (text) {
+		var used = text.length;
+		for (var i = 0; i < text.length; i++) {
+			var c = text.charAt(i);
+			if (GSM7_BASIC.indexOf(c) >= 0) continue;
+			if (GSM7_EXTENDED.indexOf(c) < 0)
+				return { encoding: 'UCS-2', used: text.length, limit: 70 };
+			used++;
+		}
+		return { encoding: 'GSM-7', used: used, limit: 160 };
+	};
 
 	function gsm7Extension(c) {
 		var table = {
@@ -811,8 +827,8 @@ var Parse = (function () {
 	/* ================= 锁频 ================= */
 
 	api.LOCK_TYPES = [
-		{ label: 'Выключено', value: 0 }, { label: 'Блокировка по частоте', value: 1 },
-		{ label: 'Блокировка соты', value: 2 }, { label: 'Блокировка диапазона', value: 3 }
+		{ label: 'Выключено', value: 0 }, { label: 'Фиксация канала', value: 1 },
+		{ label: 'Привязка к соте', value: 2 }, { label: 'Выбор диапазона', value: 3 }
 	];
 	api.LTE_BANDS = [
 		{ label: 'B1 2100MHz', value: 1 }, { label: 'B3 1800MHz', value: 3 }, { label: 'B5 850MHz', value: 5 },
@@ -868,8 +884,8 @@ var Parse = (function () {
 	};
 
 	var checkArfcn = function (label, raw) {
-		if (!/^\d+$/.test(raw)) throw new Error(label + ': частота должна быть целым числом от 0 до ' + api.MAX_ARFCN);
-		if (Number(raw) > api.MAX_ARFCN) throw new Error(label + ': частота вне допустимого диапазона (0-' + api.MAX_ARFCN + ')');
+		if (!/^\d+$/.test(raw)) throw new Error(label + ': номер канала ARFCN должен быть целым числом от 0 до ' + api.MAX_ARFCN);
+		if (Number(raw) > api.MAX_ARFCN) throw new Error(label + ': номер канала ARFCN вне допустимого диапазона (0-' + api.MAX_ARFCN + ')');
 		return raw;
 	};
 	var checkPci = function (kind, raw) {
@@ -895,7 +911,7 @@ var Parse = (function () {
 			if (type === 0) return empty;
 			var label = kind === 'lte' ? 'LTE' : 'NR';
 			var valid = items.filter(function (i) { return i.band != null; });
-			if (!valid.length) throw new Error(': укажите хотя бы один корректный диапазон (' + label + ')');
+			if (!valid.length) throw new Error('Укажите хотя бы один допустимый диапазон ' + label);
 			if (valid.length > api.MAX_LOCK_ITEMS) throw new Error(label + ': превышен лимит — максимум ' + api.MAX_LOCK_ITEMS + ' групп');
 			var bands = valid.map(function (i) { return String(i.band); }).join(',');
 			if (type === 3) return { type: type, bands: bands, arfcns: '', scs_types: '', pcis: '' };

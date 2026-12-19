@@ -27,14 +27,14 @@
 export PATH="$HOME/.cargo/bin:$PATH"   # 视本机 Rust 安装位置而定
 cargo fmt --manifest-path rust/Cargo.toml --check
 cargo clippy --locked --manifest-path rust/Cargo.toml --all-targets -- -D warnings
-cargo test --locked --manifest-path rust/Cargo.toml   # 当前基线 335 项通过
-node scripts/test_network.js                          # 当前 85 项通过
+cargo test --locked --manifest-path rust/Cargo.toml   # 当前基线 337 项通过
+node scripts/test_network.js                          # 当前 99 项通过
 ```
 
 - 改动前端 JS 后，用 Node `vm.compileFunction` 编译检查 `htdocs/**/*.js`（LuCI 视图允许顶层 `return`，不能用 `node --check` 判脚本语法）。
 - 改动 `root/usr/share/rpcd/ucode/fm350.uc` 后执行 `ucode -s root/usr/share/rpcd/ucode/fm350.uc`（设备 ucode 不一定支持 `-c`）。
 - `rust/Cargo.toml` 已对 `serialport` 关闭默认 feature（不使用 libudev 端口枚举，端口由 `at::port` 扫描 sysfs）；CI 仍保留 `pkg-config libudev-dev` 安装步骤作为兼容保险，本地缺它通常不影响测试。
-- 本地工具链需较新的 stable：`Cargo.lock` 锁定的 `tokio 1.54` 要求 rustc ≥ 1.85，旧工具链（如 1.79）在 `--locked` 下会直接报错。用 `rustup toolchain install <版本>` 另装一个工具链、以 `cargo +<版本>` 运行即可，不必改动默认工具链。macOS 上 `modem::info::tests::firmware_cache_is_shared_by_info_and_status_and_reset_on_reconnect` 在未改动源码时也稳定失败（测试用 pty，原因未深查，疑为平台差异）；判断回归时以上述 335 的 Linux CI 基线为准。
+- 本地工具链需较新的 stable：`Cargo.lock` 锁定的 `tokio 1.54` 要求 rustc ≥ 1.85，旧工具链（如 1.79）在 `--locked` 下会直接报错。用 `rustup toolchain install <版本>` 另装一个工具链、以 `cargo +<版本>` 运行即可，不必改动默认工具链。macOS 上 `modem::info::tests::firmware_cache_is_shared_by_info_and_status_and_reset_on_reconnect` 使用的伪终端不支持设置波特率（ENOTTY），该平台的测试配置用 `baudrate: 0` 跳过设置，不影响实际串口。
 - Rust 发布档交叉编译走 `rust-lld` 静态链接 `aarch64-unknown-linux-musl`；`scripts/build-release.sh` 只在 CI/Linux 上运行，需要两个 ImmortalWrt SDK：`snapshots/targets/mediatek/filogic`（apk）与 `24.10.3/targets/mediatek/filogic`（ipk）。
 - `rust/target/`、`dist-release/` 不入库。
 

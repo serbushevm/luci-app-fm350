@@ -203,7 +203,7 @@ var Ui = (function () {
 		}
 
 		var err = AtWs.client.error || AtWs.client.backendDownError
-			|| 'Ожидание запуска службы at-webserver; страница обновится автоматически, когда она появится.';
+			|| 'Ожидание запуска службы fm350d. После запуска страница обновится автоматически.';
 		var banner = E('div', {
 			'class': 'alert-message warning mt5700-float-notice',
 			'role': 'status',

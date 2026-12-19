@@ -228,7 +228,7 @@ function simSlotText(raw) {
 	var sub = parts[1] || '';
 	var mode = (parts[2] || '').toUpperCase();
 	var service = {
-		'NO SERVICE': _('Нет сервиса'),
+		'NO SERVICE': _('Нет сети'),
 		'N': _('5G'),
 		'L': _('4G'),
 		'W': _('3G')
@@ -254,14 +254,14 @@ function sensorMeta(id) {
 		7:  { code: 'gpu1',         name: 'Графический движок GPU' },
 		8:  { code: 'dramc',        name: 'Контроллер памяти DRAM' },
 		9:  { code: 'mmsys',        name: 'Мультимедиа-система' },
-		10: { code: 'md_5g',        name: 'Ядро baseband 5G' },
-		11: { code: 'md_4g',        name: 'Ядро baseband 4G' },
-		12: { code: 'md_3g',        name: 'Ядро baseband 3G' },
+		10: { code: 'md_5g',        name: 'Ядро модема 5G' },
+		11: { code: 'md_4g',        name: 'Ядро модема 4G' },
+		12: { code: 'md_3g',        name: 'Ядро модема 3G' },
 		13: { code: 'soc_dram_ntc', name: 'Термистор SoC/DRAM' },
 		14: { code: 'ltepa_ntc',    name: 'NTC усилителя 4G LTE' },
 		15: { code: 'nrpa_ntc',     name: 'NTC усилителя 5G NR' },
 		16: { code: 'rf_ntc',       name: 'NTC радиочипа' },
-		17: { code: 'md_rf',        name: 'Радиочастотный тракт baseband' },
+		17: { code: 'md_rf',        name: 'Радиочастотный тракт модема' },
 		18: { code: 'conn_gps',     name: 'Подсистема подключения/GNSS' },
 		19: { code: 'pmic',         name: 'Основной контроллер питания' },
 		20: { code: 'pmic_vcore',   name: 'Питание ядра VCore' },
@@ -749,10 +749,10 @@ return view.extend({
 		var pdpHasIpv4 = pdpActive && !!pdp.ipv4;
 		var pdpHasIpv6 = pdpActive && !!pdp.ipv6;
 		var pdpStatus = pdpActive ? _('Подключено') :
-			(!info.iccid ? _('SIM не готова / нет сервиса') :
+			(!info.iccid ? _('SIM не готова / нет сети') :
 				/* ВАЖНО: проверка регистрозависима — «Зарегистрирован (…)» из modem/signal.rs (reg_text)
 				 * содержит токен с прописной, а «Не зарегистрирован» — нет; меняя текст, сохрани это различие. */
-				(sig.reg_state && sig.reg_state.indexOf('Зарегистрирован') < 0 ? _('Нет сервиса / не зарегистрирован') : _('PDP не активирован')));
+				(sig.reg_state && sig.reg_state.indexOf('Зарегистрирован') < 0 ? _('Нет сети / нет регистрации') : _('PDP не активирован')));
 		var temp = st ? (st.temperature || null) : null;
 		var sensors = (temp && temp.sensors) ? temp.sensors : [];
 		/* 无模组工作状态：/api/status 在模组缺席/端口失配时返回结构化待机
@@ -802,7 +802,7 @@ return view.extend({
 		if (loading === true) {
 			nodes.push(E('div', { 'class': 'fm350-loading-hint' }, [
 				E('span', { 'class': 'fm350-loading-spin' }),
-				_('Чтение данных из модема в реальном времени… (AT-канал опрашивается последовательно и монопольно, обычно это занимает несколько секунд)')
+				_('Читаем данные модема… Служба fm350d отправляет AT-команды по очереди. Обычно это занимает несколько секунд.')
 			]));
 		}
 
@@ -1044,7 +1044,7 @@ return view.extend({
 							E('span', { 'class': 'fm350-sensor-id' }, '#' + id),
 							E('span', { 'class': 'fm350-sensor-name' }, meta.name)
 						]),
-						hot ? E('span', { 'class': 'fm350-peak-badge' }, _('Пик PEAK')) : ''
+						hot ? E('span', { 'class': 'fm350-peak-badge' }, _('Пик')) : ''
 					]),
 					E('div', { 'class': 'fm350-sensor-temp-box' }, [
 						E('span', { 'class': 'fm350-sensor-val' }, [

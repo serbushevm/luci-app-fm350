@@ -145,7 +145,7 @@ var GTACT_MODE = {
 	1:  { label: 'Только 3G (UMTS)', desc: 'Только UMTS; без покрытия 3G сеть пропадает' },
 	2:  { label: 'Только 4G (LTE)', desc: 'Только 4G, 5G недоступен' },
 	4:  { label: '4G + 3G', desc: 'Двухрежимный LTE/UMTS, 5G недоступен' },
-	10: { label: 'Авто (Automatic)', desc: 'Автоматический режим согласно руководству; учтите, что после установки при запросе возвращается 20 (примечание 6 руководства)' },
+	10: { label: 'Авто', desc: 'После выбора автоматического режима модем сообщает значение 20 (примечание 6 руководства)' },
 	14: { label: 'Только 5G (NR)', desc: 'Только 5G; без покрытия 5G сеть пропадает' },
 	16: { label: '5G + 3G', desc: 'NR-RAN/WCDMA, без LTE' },
 	17: { label: '5G + 4G', desc: 'NR-RAN/LTE, без WCDMA (частая комбинация в Китае)' },
@@ -275,11 +275,11 @@ function gtactBandLabel(code) {
  * （1 = BAND_UMTS_I），rat=20 含 WCDMA，极易被当成锁 3G 频段。
  */
 var BAND_PRESETS = [
-	{ id: 'auto', label: 'По умолчанию (все диапазоны)', hint: 'Все три режима, без ограничения диапазонов (допустимая строка таблицы комбинаций RAT по руководству: 20 + два незаполненных слота приоритета)', args: '20' },
-	{ id: 'nr_main', label: 'Основные диапазоны 5G', hint: 'n41 / n78 / n79 — основные частоты 5G в Китае; NR приоритетнее LTE', args: '20,6,3,5041,5078,5079' },
-	{ id: 'nr_all', label: 'Все диапазоны 5G', hint: 'Заблокировать все поддерживаемые модемом диапазоны 5G; NR приоритетнее LTE', args: '20,6,3,5020,5025,5028,5030,5038,5040,5041,5048,5066,5071,5077,5078,5079' },
-	{ id: 'lte_main', label: 'Основные диапазоны 4G', hint: 'B1 / B3 / B5 / B8; LTE приоритетнее NR. Примечание 5 руководства: блокировка диапазонов LTE не влияет на настройку диапазонов NR; чтобы полностью отключить 5G, выберите режим «Только 4G»', args: '20,3,6,101,103,105,108' },
-	{ id: 'mixed', label: '5G + 4G (оптимальная комбинация)', hint: 'B1/B3/B5/B8 + n41/n78/n79 — скорость и покрытие при fallback; NR приоритетнее LTE', args: '20,6,3,101,103,105,108,5041,5078,5079' }
+	{ id: 'auto', label: 'По умолчанию (все диапазоны)', hint: 'Разрешить 5G, 4G и 3G без ограничения диапазонов и без заданного приоритета (режим 20)', args: '20' },
+	{ id: 'nr_main', label: 'Основные диапазоны 5G', hint: 'n41 / n78 / n79 — основные диапазоны 5G в Китае. NR имеет приоритет перед LTE', args: '20,6,3,5041,5078,5079' },
+	{ id: 'nr_all', label: 'Все диапазоны 5G', hint: 'Выбрать все поддерживаемые модемом диапазоны 5G. NR имеет приоритет перед LTE', args: '20,6,3,5020,5025,5028,5030,5038,5040,5041,5048,5066,5071,5077,5078,5079' },
+	{ id: 'lte_main', label: 'Основные диапазоны 4G', hint: 'B1 / B3 / B5 / B8. LTE имеет приоритет перед NR. Выбор диапазонов LTE не меняет настройки NR (примечание 5 руководства). Чтобы отключить 5G, выберите режим «Только 4G»', args: '20,3,6,101,103,105,108' },
+	{ id: 'mixed', label: '5G + 4G (оптимальная комбинация)', hint: 'B1/B3/B5/B8 + n41/n78/n79. Приоритет у 5G, при потере сигнала возможен переход на 4G', args: '20,6,3,101,103,105,108,5041,5078,5079' }
 ];
 
 function arfcnToBandLabel(arfcn, rat) {
@@ -624,7 +624,7 @@ function injectTheme() {
 		'}',
 		'.fm350-kpi-box:hover { background: var(--fm-glass-bg-hover); border-color: rgba(37, 99, 235, .18); transform: translateY(-2px); }',
 		'.fm350-kpi-label { font-size: 12px; font-weight: 600; color: var(--fm-text-muted); display: flex; align-items: center; justify-content: space-between; gap: 8px; line-height: 1.4; min-width: 0; flex-wrap: wrap; }',
-		'.fm350-kpi-label > .fm350-badge { flex: 0 0 auto; }',
+		'.fm350-kpi-label > .fm350-badge { flex: 0 1 auto; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }',
 		'.fm350-kpi-val { font-size: 21px; font-weight: 700; color: var(--fm-text-main); display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; line-height: 1.25; min-width: 0; overflow-wrap: anywhere; word-break: break-word; }',
 		'.fm350-kpi-val .u { font-size: 11.5px; font-weight: 500; color: var(--fm-text-muted); }',
 		'.fm350-kpi-box.is-wide .fm350-kpi-val { font-size: 15.5px; font-weight: 700; line-height: 1.5; align-items: center; }',
@@ -1049,12 +1049,12 @@ function buildSituation(state, host) {
 		kpiBox('Режим сети', s ? s.ratName : '—', null,
 			E('span', { 'class': ratBadge }, [
 				E('i', { 'class': 'fm350-dot pulse' }),
-				s ? (s.rat === 9 ? '5G активен' : '4G активен') : 'Не готово'
+				s ? (s.rat ? 'Активен' : 'Нет сети') : 'Нет данных'
 			])
 		),
-		kpiBox('Рабочий диапазон (Band)', bandText, null),
-		kpiBox('PCI базовой станции', s && s.pci ? s.pci : '—', null),
-		kpiBox('Частота несущей (вниз)', s && s.arfcn ? s.arfcn : '—', null),
+		kpiBox('Рабочий диапазон', bandText, null),
+		kpiBox('Идентификатор соты (PCI)', s && s.pci ? s.pci : '—', null),
+		kpiBox('Номер канала (ARFCN)', s && s.arfcn ? s.arfcn : '—', null),
 		kpiBox('Мощность сигнала RSRP', fmtNum(s ? s.rsrp : null, 0), 'dBm',
 			E('span', { 'class': 'fm350-badge ' + rsrpGrade.cls }, rsrpGrade.text)
 		),
@@ -1064,8 +1064,8 @@ function buildSituation(state, host) {
 		kpiBox('Сигнал/шум SINR', fmtNum(s ? s.sinr : null, 1), 'dB',
 			E('span', { 'class': 'fm350-badge ' + sinrGrade.cls }, sinrGrade.text)
 		),
-		kpiBox('Состояние блокировки соты', gtactSummary(state.gtact), null,
-			E('span', { 'class': lockBadge }, state.emm.locked ? 'Сота заблокирована' : 'Автовыбор соты'),
+		kpiBox('Режим и выбор соты', gtactSummary(state.gtact), null,
+			E('span', { 'class': lockBadge }, state.emm.locked ? 'Модем привязан к соте' : 'Автовыбор соты'),
 			'is-wide'
 		)
 	];
@@ -1182,18 +1182,18 @@ function buildDiagnose(state) {
 		var strong = coAll.filter(function(n) { return n.rsrp != null && s.rsrp != null && n.rsrp > s.rsrp - 6; });
 		if (strong.length) {
 			list.push(E('div', { 'class': 'fm350-net2-diag warn' },
-				'⚡ Сильный источник помех: обнаружено соседних сот на той же частоте с разницей менее 6 dB: ' + strong.length + ' (самый сильный PCI: ' + (strong[0].pci || '—') + ' / ' + fmtNum(strong[0].rsrp, 0) + ' dBm) — возможно ограничение нисходящей скорости; рекомендуется вручную заблокировать чистый PCI.'));
+				'⚡ Возможны помехи. Соседних сот на том же канале с RSRP выше ' + fmtNum(s.rsrp - 6, 0, 'dBm') + ' — ' + strong.length + ' (например, PCI ' + (strong[0].pci || '—') + ', ' + fmtNum(strong[0].rsrp, 0, 'dBm') + '). Если скорость снизилась, выберите соту с меньшими помехами.'));
 		}
 	}
 
 	if (state.pciChanges >= 2) {
 		list.push(E('div', { 'class': 'fm350-net2-diag warn' },
-			'🔄 Пинг-понг переизбрания: число смен PCI физической соты за сессию: ' + state.pciChanges + '. Рекомендуется заблокировать физическую соту, чтобы зафиксировать маршрут.'));
+			'🔄 Модем часто переключается между сотами. Число смен PCI за сеанс — ' + state.pciChanges + '. Попробуйте привязать модем к одной соте.'));
 	}
 
 	if (state.emm.locked) {
 		list.push(E('div', { 'class': 'fm350-net2-diag ok' },
-			'🔒 Блокировка активна: устройство закреплено за выбранной физической сотой, роуминг и автоперевыбор отключены.'));
+			'🔒 Модем привязан к выбранной соте. Автоматический выбор соты отключён.'));
 	}
 
 	return E('div', { 'class': 'fm350-diag-grid' }, list);
@@ -1250,7 +1250,7 @@ function buildNeighbors(state, host) {
 			E('th', {}, 'Диапазон'),
 			E('th', { 'data-key': 'arfcn' }, 'ARFCN ↕'),
 			E('th', { 'data-key': 'pci' }, 'PCI ↕'),
-			E('th', {}, 'ID БС ECI/NCI'),
+			E('th', {}, 'ID соты (ECI/NCI)'),
 			E('th', { 'data-key': 'rsrp' }, 'RSRP ↕'),
 			E('th', { 'data-key': 'rsrq' }, 'RSRQ ↕'),
 			E('th', { 'data-key': 'sinr' }, 'SINR ↕'),
@@ -1279,7 +1279,7 @@ function buildNeighbors(state, host) {
 			E('span', { 'class': 'fm350-badge ok' }, 'Движок GTCCINFO')
 		]),
 		E('p', { 'class': 'fm350-net2-sub' },
-			'Прослушивание нисходящих синхронизирующих сигналов радиоинтерфейса в текущем местоположении. Сортировка по любому столбцу нажатием на заголовок; фоновое сканирование не прерывает текущее соединение.'),
+			'Фоновое сканирование соседних сот не прерывает соединение. Для сортировки нажмите заголовок со стрелкой ↕.'),
 		E('div', { 'class': 'fm350-neighbor-toolbar' }, [
 			scanBtn,
 			E('label', { 'class': 'fm350-control-field' }, [
@@ -1355,7 +1355,7 @@ function refreshTable(state, host) {
 				'class': 'fm350-btn-ghost',
 				'style': 'padding:3px 10px!important;font-size:12px!important;',
 				'click': function() { quickLockPci(state, host, c); }
-			}, 'Заблокировать');
+			}, 'Привязать к соте');
 		} else if (c.serving) {
 			action = E('span', { 'class': 'fm350-badge lock' }, 'Текущая');
 		}
@@ -1453,7 +1453,7 @@ function buildBandLock(state, host) {
 	});
 
 	function chipRow(list, dotColor) {
-		if (!list.length) return E('div', { 'class': 'fm350-net2-sub' }, 'Модем не сообщил о поддерживаемых диапазонах этого типа.');
+		if (!list.length) return E('div', { 'class': 'fm350-net2-sub' }, 'В текущих настройках модем не указал диапазоны этого типа.');
 		return E('div', { 'class': 'fm350-chips-flex' }, list.map(function(b) {
 			var on = !!state.selectedBands[b];
 			return E('span', {
@@ -1477,11 +1477,11 @@ function buildBandLock(state, host) {
 		'click': function() {
 			var codes = Object.keys(state.selectedBands).map(Number);
 			if (!codes.length) {
-				ui.addNotification(null, E('p', 'Выберите хотя бы один целевой диапазон'), 'warning');
+				ui.addNotification(null, E('p', 'Выберите хотя бы один диапазон'), 'warning');
 				return;
 			}
 			var args = '20,6,3,' + codes.join(',');
-			applyLockBand(state, host, args, 'Будет применена блокировка диапазонов: только выбранные (шт.: ' + codes.length + ')');
+			applyLockBand(state, host, args, 'Модему будет отправлен список выбранных диапазонов (' + codes.length + ')');
 		}
 	}, 'Применить выбранные диапазоны');
 
@@ -1494,7 +1494,7 @@ function buildBandLock(state, host) {
 					if (p.id === 'auto') {
 						applyLockBand(state, host, p.args, 'Будут восстановлены настройки по умолчанию (автовыбор диапазонов модемом)');
 					} else {
-						applyLockBand(state, host, p.args, 'Будет применён пресет «' + p.label + '»');
+						applyLockBand(state, host, p.args, 'Будет применён набор «' + p.label + '»');
 					}
 				}
 			}, '⚡ ' + p.label);
@@ -1503,25 +1503,25 @@ function buildBandLock(state, host) {
 
 	return E('div', { 'class': 'fm350-glass-card' }, [
 		E('div', { 'class': 'fm350-card-header' }, [
-			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.band(), 'Ограничение и блокировка диапазонов (Band Lock)']),
+			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.band(), 'Выбор диапазонов']),
 			E('span', { 'class': 'fm350-badge lock' }, 'Текущее: ' + gtactSummary(state.gtact))
 		]),
 		E('p', { 'class': 'fm350-net2-sub' },
-			'Радиочасть жёстко ограничивается указанными диапазонами несущих. Используется, чтобы уйти от перегруженных базовых станций или закрепить отдельный диапазон с большой шириной канала.'),
+			'Отметьте диапазоны, в которых модем может работать. Чтобы снять ограничения, выберите «По умолчанию (все диапазоны)».'),
 		E('div', { 'style': 'margin-bottom:14px;' }, [
-			E('div', { 'style': 'font-size:12px;font-weight:600;margin-bottom:8px;color:var(--fm-text-muted)' }, 'Быстрые пресеты:'),
+			E('div', { 'style': 'font-size:12px;font-weight:600;margin-bottom:8px;color:var(--fm-text-muted)' }, 'Готовые наборы'),
 			presetRow
 		]),
 		E('div', { 'class': 'fm350-band-group' }, [
-			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#7c3aed' }), 'Матрица диапазонов 5G NR' ]),
+			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#7c3aed' }), 'Диапазоны 5G NR' ]),
 			chipRow(groups.nr, '#7c3aed')
 		]),
 		E('div', { 'class': 'fm350-band-group' }, [
-			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#d97706' }), 'Матрица диапазонов 3G UMTS' ]),
+			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#d97706' }), 'Диапазоны 3G UMTS' ]),
 			chipRow(groups.umts, '#d97706')
 		]),
 		E('div', { 'class': 'fm350-band-group' }, [
-			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#2563eb' }), 'Матрица диапазонов 4G LTE' ]),
+			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#2563eb' }), 'Диапазоны 4G LTE' ]),
 			chipRow(groups.lte, '#2563eb')
 		]),
 		E('div', { 'class': 'fm350-action-row' }, [
@@ -1550,7 +1550,7 @@ function buildCellLock(state, host) {
 	});
 	var arfcnInput = E('input', {
 		'type': 'text', 'class': 'fm350-glass-input', 'inputmode': 'numeric',
-		'placeholder': 'Частота (например, 504990)'
+		'placeholder': 'ARFCN (например, 504990)'
 	});
 	pciInput.value = state.cellForm.pci;
 	arfcnInput.value = state.cellForm.arfcn;
@@ -1560,24 +1560,24 @@ function buildCellLock(state, host) {
 	var unlockBtn = E('button', {
 		'class': 'fm350-btn-ghost',
 		'click': function() {
-			applyLockCell(state, host, '0', 'Блокировка физической соты будет снята; модем снова сам выбирает базовую станцию');
+			applyLockCell(state, host, '0', 'Модем снова будет выбирать соту автоматически');
 		}
-	}, 'Снять блокировку соты');
+	}, 'Вернуть автовыбор соты');
 
 	return E('div', { 'class': 'fm350-glass-card' }, [
 		E('div', { 'class': 'fm350-card-header' }, [
-			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.target(), 'Блокировка физической соты (Cell Lock / PCI)']),
-			state.emm.locked ? E('span', { 'class': 'fm350-badge lock' }, '🔒 Физическая сота заблокирована') : E('span', { 'class': 'fm350-badge muted' }, '🔓 Сота не заблокирована')
+			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.target(), 'Привязка к соте']),
+			state.emm.locked ? E('span', { 'class': 'fm350-badge lock' }, '🔒 Модем привязан к соте') : E('span', { 'class': 'fm350-badge muted' }, '🔓 Автовыбор соты')
 		]),
 		E('p', { 'class': 'fm350-net2-sub' },
-			'Приёмопередатчик модема жёстко закрепляется на одной физической соте (частота + PCI). Полностью исключает «блуждание» между несколькими вышками.'),
+			'Чтобы модем оставался на одной соте, укажите её PCI и номер канала ARFCN из результатов сканирования.'),
 		E('div', { 'class': 'fm350-cell-form' }, [
 			E('label', { 'class': 'fm350-field' }, [
-				E('span', { 'class': 'fm350-field-label' }, 'Идентификатор физической соты PCI'),
+				E('span', { 'class': 'fm350-field-label' }, 'Идентификатор соты (PCI)'),
 				pciInput
 			]),
 			E('label', { 'class': 'fm350-field' }, [
-				E('span', { 'class': 'fm350-field-label' }, 'Частота ARFCN (вниз)'),
+				E('span', { 'class': 'fm350-field-label' }, 'Номер канала (ARFCN)'),
 				arfcnInput
 			]),
 			E('button', {
@@ -1588,30 +1588,30 @@ function buildCellLock(state, host) {
 					var err = validateCell(pci, arfcn, state);
 					if (err) { ui.addNotification(null, E('p', err), 'warning'); return; }
 					var args = '1,11,0,' + arfcn + ',' + pci + ',3';
-					applyLockCell(state, host, args, 'Будет отправлена команда: заблокировать частоту ' + arfcn + ', PCI ' + pci);
+					applyLockCell(state, host, args, 'Модем будет привязан к соте с ARFCN ' + arfcn + ', PCI ' + pci);
 				}
-			}, 'Заблокировать'),
+			}, 'Привязать к соте'),
 			unlockBtn
 		])
 	]);
 }
 
 function validateCell(pci, arfcn, state) {
-	if (!pci) return 'Укажите PCI физической соты';
-	if (!arfcn) return 'Укажите частоту (вниз)';
+	if (!pci) return 'Укажите PCI соты';
+	if (!arfcn) return 'Укажите номер канала (ARFCN)';
 	if (!/^\d+$/.test(pci)) return 'PCI должен содержать только цифры';
-	if (!/^\d+$/.test(arfcn)) return 'Частота должна содержать только цифры';
+	if (!/^\d+$/.test(arfcn)) return 'ARFCN должен содержать только цифры';
 	var pNum = parseInt(pci, 10);
 	if (pNum < 0 || pNum > 1007) return 'PCI вне допустимого диапазона (0–1007)';
 	var aNum = parseInt(arfcn, 10);
-	if (aNum <= 0) return 'Частота должна быть положительным целым числом';
+	if (aNum <= 0) return 'ARFCN должен быть положительным целым числом';
 
 	var all = (state.cells.neighbors || []).concat(state.cells.serving ? [state.cells.serving] : []);
 	var hit = all.filter(function(c) {
 		return String(c.pci) === String(pNum) && String(c.arfcn) === String(aNum);
 	});
 	if (!hit.length) {
-		return 'Внимание: в результатах сканирования нет соты с таким PCI и частотой; блокировка вслепую может привести к потере сети. Убедитесь, что данные верны, и повторите попытку.';
+		return 'Сота с такими PCI и ARFCN не найдена. Чтобы избежать потери сети, проверьте оба значения или повторите сканирование.';
 	}
 	return null;
 }
@@ -1651,13 +1651,13 @@ function buildRat(state, host) {
 
 	return E('div', { 'class': 'fm350-glass-card' }, [
 		E('div', { 'class': 'fm350-card-header' }, [
-			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.gear(), 'Предпочтительный режим сети (RAT Mode)']),
+			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.gear(), 'Предпочтительный режим сети (RAT)']),
 			E('span', { 'class': 'fm350-badge ok' }, gtactSummary(state.gtact))
 		]),
 		E('p', { 'class': 'fm350-net2-sub' },
-			'Определяет поколение протокола взаимодействия модема с базовой станцией. Настройка записывается в NVRAM модема и действует сразу. '
-			+ 'Примечание: согласно примечанию 6 руководства, после установки «Авто (10)» при запросе возвращается 20,'
-			+ ' поэтому при обратном чтении их нельзя различить; текущее состояние определяется тем, что возвращает модем.'),
+			'Выберите, в каких сетях может работать модем. Настройка сохраняется в памяти модема и действует сразу. '
+			+ 'И в режиме «Авто» (10), и при выборе всех трёх сетей (20) модем сообщает значение 20. '
+			+ 'Поэтому по ответу модема эти режимы различить нельзя (примечание 6 руководства).'),
 		E('div', { 'class': 'fm350-chips-flex' }, modeBtns)
 	]);
 }
@@ -1668,10 +1668,10 @@ function buildRat(state, host) {
 
 function applyOp(state, host, dangerText, runFn, okMsg) {
 	return confirmDanger('Подтверждение изменения сети',
-		dangerText + '. В процессе модем перезапустит стек протоколов радиоинтерфейса, сотовое соединение кратко прервётся на 15–40 секунд и восстановится автоматически. Продолжить?',
+		dangerText + '. При перенастройке модема соединение прервётся примерно на 15–40 секунд. Затем модем попытается подключиться автоматически. Продолжить?',
 		'Выполнить').then(function(yes) {
 		if (!yes) return null;
-		ui.addNotification(null, E('p', 'Команда отправлена в низкоуровневый AT-канал, идёт перенастройка радиочасти…'), 'info');
+		ui.addNotification(null, E('p', 'Отправка команды модему…'), 'info');
 		return runFn().then(function(res) {
 			api.notify(res, okMsg);
 			return doScan(state, host);
@@ -1688,7 +1688,7 @@ function applyLockBand(state, host, args, desc) {
 function applyLockCell(state, host, args, desc) {
 	return applyOp(state, host, desc, function() {
 		return api.lockCell(args);
-	}, 'Команда блокировки физической соты отправлена');
+	}, args === '0' ? 'Команда возврата к автовыбору соты отправлена' : 'Команда привязки к соте отправлена');
 }
 
 function applyRat(state, host, mode, desc) {
@@ -1698,7 +1698,7 @@ function applyRat(state, host, mode, desc) {
 }
 
 function quickLockPci(state, host, cell) {
-	var desc = 'Будет выполнена блокировка на частоту базовой станции ' + cell.arfcn + ', PCI ' + cell.pci + ' (текущий уровень ' + fmtNum(cell.rsrp, 0, 'dBm') + ')';
+	var desc = 'Модем будет привязан к соте с ARFCN ' + cell.arfcn + ', PCI ' + cell.pci + ' (текущий уровень ' + fmtNum(cell.rsrp, 0, 'dBm') + ')';
 	var args = '1,11,0,' + cell.arfcn + ',' + cell.pci + ',3';
 	return applyLockCell(state, host, args, desc);
 }

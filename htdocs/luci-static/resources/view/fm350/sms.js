@@ -7,7 +7,7 @@
 
 /* 短信中心专用样式层：在 mt5700.css / global.css / vantage-compat.css 之后注入，
  * 用来收口主题（尤其 vantage 橄榄绿主按钮）对短信页的覆盖，并统一空态/输入区/移动端观感。 */
-var SMS_CSS_VERSION = '1.0.7';
+var SMS_CSS_VERSION = '1.0.8';
 var MOBILE_CSS_VERSION = '1.0.10';
 function injectSmsCssLink(id, href) {
 	var link = document.getElementById(id);
@@ -109,7 +109,7 @@ return L.view.extend({
 		var self = this;
 		/* 页面级标记：短信专用 CSS 据此隐藏宿主的 CBI 操作条/浮动工具条，只留会话内操作。 */
 		document.body.classList.add('fm350-sms-page');
-		var page = Mt5700.page('Центр SMS', 'Отправка и приём SMS, список диалогов, склейка длинных сообщений и локальный архив', 'sms_center', 'Сообщения · управление диалогами');
+		var page = Mt5700.page('Центр SMS', 'Отправка SMS, объединение частей входящих сообщений, диалоги и локальный архив', 'sms_center', 'Сообщения · управление диалогами');
 		page.classList.add('mt5700-sms-shell');
 		/*
 		 * 手机端把顶部 hero 标记出来压成一行。
@@ -302,7 +302,7 @@ return L.view.extend({
 			smsEl('div', { 'class': 'mt5700-sms-chat-copy' }, [chatTitle, chatChannel]),
 			smsEl('div', { 'class': 'mt5700-sms-chat-actions' }, [
 				Mt5700.ghostButton('Обновить', function () { refreshAll(); }),
-				Mt5700.dangerButton('Выбрать', function () { batchDelete(); })
+				Mt5700.dangerButton('Выбрать для удаления', function () { batchDelete(); })
 			])
 		]);
 		chat.appendChild(chatHead);
@@ -313,29 +313,42 @@ return L.view.extend({
 		var msgInput = smsEl('textarea', {
 			rows: '1',
 			placeholder: 'Сообщение…',
-			'aria-label': 'Текст сообщения'
+			'aria-label': 'Текст сообщения',
+			'aria-describedby': 'fm350-sms-length'
 		});
-		var sendBtn = Mt5700.primaryButton('Отправить', function () { composer.requestSubmit(); });
+		var sendBtn = Mt5700.primaryButton('Отправить');
+		sendBtn.type = 'submit';
 		/* 供短信页专用样式命中（蓝底、手机端固定宽度） */
 		sendBtn.classList.add('mt5700-sms-send');
 		var sendingSms = false;
-		/* 未选联系人时禁用输入区，避免把字打在空气里；发送中/空内容时置灰发送键。 */
+		var hintEl = smsEl('span', { 'id': 'fm350-sms-length' }, '');
+		var hintBox = smsEl('div', { 'class': 'mt5700-sms-hint is-empty', 'role': 'status' }, hintEl);
+		/* 后端只发送单条短信。按实际下发的文本计算，超限时仍允许编辑。 */
 		function updateComposerState() {
 			var hasTarget = !!state.selectedContact;
-			var hasText = !!String(msgInput.value || '').trim();
+			var text = msgInput.value.trim();
+			var size = Parse.smsLength(text);
+			var tooLong = size.used > size.limit;
+			var hint = text ? size.encoding + ' · ' + size.used + '/' + size.limit : '';
+			if (tooLong) hint += ' — Текст не помещается в одну SMS. Сократите сообщение.';
+			if (hintEl.textContent !== hint) hintEl.textContent = hint;
+			hintBox.classList.toggle('is-empty', !text);
+			hintBox.classList.toggle('is-error', tooLong);
+			msgInput.setAttribute('aria-invalid', tooLong ? 'true' : 'false');
 			msgInput.disabled = !hasTarget || sendingSms;
 			msgInput.placeholder = hasTarget ? 'Сообщение…' : 'Выберите контакт…';
-			sendBtn.disabled = !hasTarget || sendingSms || !hasText;
+			sendBtn.disabled = msgInput.disabled || !text || tooLong;
 			sendBtn.setAttribute('aria-disabled', sendBtn.disabled ? 'true' : 'false');
 		}
 		var composer = smsEl('form', { 'class': 'mt5700-sms-composer' }, [msgInput, sendBtn]);
 		composer.addEventListener('submit', function (e) {
 			e.preventDefault();
-			send();
+			/* Enter 与按钮共用同一校验，提交时复核以免绕过 input 事件。 */
+			updateComposerState();
+			if (!sendBtn.disabled) send();
 		});
 		msgInput.addEventListener('input', function () {
 			autoGrow();
-			renderHint();
 			updateComposerState();
 		});
 		msgInput.addEventListener('keydown', function (e) {
@@ -346,8 +359,6 @@ return L.view.extend({
 		});
 		chat.appendChild(composer);
 
-		var hintEl = smsEl('span', {}, '');
-		var hintBox = smsEl('div', { 'class': 'mt5700-sms-hint is-empty' }, hintEl);
 		chat.appendChild(hintBox);
 
 		/* ================= 渲染 ================= */
@@ -372,7 +383,7 @@ return L.view.extend({
 				archiveInfo.textContent = 'Архив: записей нет';
 				return;
 			}
-			archiveInfo.textContent = 'Архив: диалогов: ' + list.length + ' · '
+			archiveInfo.textContent = 'Диалогов в архиве — ' + list.length + ' · '
 				+ AtWs.formatFlow(a.totalBytes) + ' / '
 				+ (a.maxBytes ? AtWs.formatFlow(a.maxBytes) : '—');
 		}
@@ -632,7 +643,7 @@ return L.view.extend({
 			if (m.partsExpected != null && m.partsCount != null
 				&& m.partsCount < m.partsExpected) {
 				bubble.appendChild(smsEl('div', { 'class': 'mt5700-sms-note' },
-					'Длинное SMS склеено, частей: ' + m.partsCount + '/' + m.partsExpected + ' (есть пропущенные)'));
+					'Сообщение неполное. Получено частей — ' + m.partsCount + ' из ' + m.partsExpected));
 			}
 			if (m.error) {
 				bubble.appendChild(smsEl('div', { 'class': 'mt5700-sms-note' },
@@ -823,34 +834,6 @@ return L.view.extend({
 			});
 			msgArea.scrollTop = msgArea.scrollHeight;
 			updateComposerState();
-		}
-
-		function renderHint() {
-			var text = msgInput.value.trim();
-			hintBox.classList.toggle('is-empty', !text);
-			if (!text) {
-				hintEl.textContent = '';
-				return;
-			}
-			/*
-			 * 字数提示是**本地估算**，权威永远是后端：编码与分片在
-			 * `pdu::build_submit_parts` 里决定，这里只求「大概拆成几条」符合直觉，
-			 * 不让两处算出不同的片数。
-			 *
-			 * 上限与后端同源：单条 160 septet / 70 UCS2 字，长短信扣掉 6 字节 UDH
-			 * 后 153 septet / 67 UCS2 字（6×8/7 向上取整占 7 个 septet）。
-			 *
-			 * 判定 UCS2 用的字符表覆盖 GSM 7bit 默认表 + 扩展表：0x20–0x7E 里
-			 * **只有反引号 ` (0x60)** 两张表都没有，后端会因此转 UCS2，所以单独滤掉。
-			 */
-			var ucs2 = text.indexOf('`') >= 0
-				|| !/^[\x20-\x7E\r\n@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ¡ÄÖÑÜ§¿äöñüà]*$/.test(text);
-			var per = ucs2 ? 67 : 153;
-			var chars = Array.from(text).length;
-			var parts = chars <= (ucs2 ? 70 : 160) ? 1 : Math.ceil(chars / per);
-			hintEl.textContent = chars + ' симв. · '
-				+ (ucs2 ? 'кодировка UCS-2' : 'кодировка GSM 7-bit')
-				+ (parts > 1 ? ' · расчётное число частей: ' + parts : '');
 		}
 
 		/* ================= 数据：全部实时，无缓存 ================= */
@@ -1145,7 +1128,7 @@ return L.view.extend({
 		 * 短信发送。
 		 *
 		 * 与旧实现的两点本质差别：
-		 *   1. PDU 编码、模式切换、短信中心号读取、分片提交全部由后端在**一次
+		 *   1. PDU 编码、模式切换、单条短信提交全部由后端在**一次
 		 *      事务**里完成，前端不再连发四五条各自排队的 AT 命令；
 		 *   2. 结果按 accepted / rejected / unknown 三档处理，unknown 明确提示
 		 *      「可能已发走」，前端绝不会自动重发（那才是重复计费的真凶）。
@@ -1187,10 +1170,8 @@ return L.view.extend({
 				if (r.outcome === 'accepted') {
 					msgInput.value = '';
 					autoGrow();
-					renderHint();
-					Mt5700.success('Отправлено'
-						+ (r.parts && r.parts.length > 1
-							? ' (длинное SMS, частей: ' + r.parts.length + ')' : ''));
+					updateComposerState();
+					Mt5700.success('Отправлено');
 				} else if (r.outcome === 'unknown') {
 					/*
 					 * 结果不明：绝不自动重发。如实告诉用户可能已经发走了，

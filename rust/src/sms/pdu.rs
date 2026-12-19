@@ -341,7 +341,7 @@ pub fn build_submit_pdu(number: &str, text: &str) -> Result<(String, usize), Str
     if let Some(septets) = gsm7::string_to_gsm7(text) {
         if septets.len() > 160 {
             return Err(
-                "Текст SMS превышает предел для одного сообщения (GSM-7 — не более 160 символов); сократите и отправьте снова".to_string(),
+                "Текст не помещается в одну SMS. Сократите сообщение до 160 единиц GSM-7. Некоторые знаки занимают две единицы.".to_string(),
             );
         }
         tpdu.push(0x00); // TP-DCS: 7-bit
@@ -351,7 +351,7 @@ pub fn build_submit_pdu(number: &str, text: &str) -> Result<(String, usize), Str
         let ucs2 = gsm7::utf8_to_ucs2(text);
         if ucs2.len() > 140 {
             return Err(
-                "Текст SMS превышает предел для одного сообщения (UCS-2 — не более 70 символов); сократите и отправьте снова".to_string(),
+                "Текст не помещается в одну SMS. Сократите сообщение до 140 байт в кодировке UCS-2.".to_string(),
             );
         }
         tpdu.push(0x08); // TP-DCS: UCS2
@@ -440,6 +440,17 @@ mod tests {
         // UCS2：70 个汉字刚好 140 字节，71 个超限
         assert!(build_submit_pdu("+8613800138000", &"你".repeat(70)).is_ok());
         assert!(build_submit_pdu("+8613800138000", &"你".repeat(71)).is_err());
+    }
+
+    #[test]
+    fn submit_limit_counts_gsm7_escapes_and_utf16_units() {
+        // 与前端计数器一致：扩展字符消耗两个 septet，非 BMP 字符消耗两个码元。
+        for (ch, max) in [("€", 80), ("Я", 70), ("🙂", 35)] {
+            assert!(build_submit_pdu("00000", &ch.repeat(max)).is_ok());
+            assert!(build_submit_pdu("00000", &ch.repeat(max + 1)).is_err());
+        }
+        // 遇到西里尔字母后，整条按 UCS-2 计数，包括此前的 GSM-7 扩展字符。
+        assert!(build_submit_pdu("00000", &"€Я".repeat(35)).is_ok());
     }
 
     #[test]

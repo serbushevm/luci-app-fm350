@@ -36,7 +36,7 @@ var PRESET_GROUPS = [
 			{ label: _('Расширенный отчёт об ошибках (причина сбоя подключения)'), cmd: 'AT+CEER' },
 			/* 手册 §12.2.2：`+CGATT: <state>`，0 = 未附着、1 = 已附着。
 			   未附着时 PDP 激活必然失败，应先查这一条。 */
-			{ label: _('Состояние attach (пакетный домен)'), cmd: 'AT+CGATT?' },
+			{ label: _('Подключение к сети пакетной передачи данных'), cmd: 'AT+CGATT?' },
 			/* 手册 §11.1.9：`+CEMODE: <mode>`，UE 的 EPS 工作模式。 */
 			{ label: _('Режим работы EPS'), cmd: 'AT+CEMODE?' },
 			/* 手册 §11.1.11：`+ERAT:<Act>,<GPRS status>,<RAT mode>,<prefer_rat>`。
@@ -84,7 +84,7 @@ var PRESET_GROUPS = [
 		items: [
 			{ label: _('Обслуживающая сота и соседние соты'), cmd: 'AT+GTCCINFO?' },
 			{ label: _('Агрегация несущих'), cmd: 'AT+GTCAINFO?' },
-			{ label: _('Состояние блокировки диапазонов'), cmd: 'AT+GTACT?' },
+			{ label: _('Выбранные диапазоны'), cmd: 'AT+GTACT?' },
 			/* 上面那条回的是「当前已配置的锁定」（形如 20,6,3,…,101,102,…）；
 			   本条是**测试形式**，手册 §11.1.14 定义它依次给出九组候选列表：
 			   supported <Rat>s / <PreferredAct1>s / <PreferredAct2>s / <gsm_band>s /
@@ -94,7 +94,7 @@ var PRESET_GROUPS = [
 			/* 手册 11.1.13 未列 `?` 形式，但实机（FM350-GL）支持：
 			   `AT+EPRATL?` 回读 `+EPRATL:<num>,<rat…>`，如 `2,128,4` = NR 优先于 LTE。 */
 			{ label: _('Приоритетный режим сети'), cmd: 'AT+EPRATL?' },
-			{ label: _('Состояние блокировки соты'), cmd: 'AT+EMMCHLCK?' },
+			{ label: _('Привязка к соте'), cmd: 'AT+EMMCHLCK?' },
 			/* 手册 §3.14：执行形式，逐行回本固件**实际支持的全部 AT 命令**。
 			   排查「某条命令到底存不存在」时这是唯一权威依据，比任何手册都准。 */
 			{ label: _('Список всех команд, поддерживаемых прошивкой'), cmd: 'AT+CLAC' }
@@ -636,13 +636,13 @@ return view.extend({
 			E('div', { 'class': 'fm350-hero-left' }, [
 				E('div', { 'class': 'fm350-hero-avatar' }, [ SVG_ICONS.terminal() ]),
 				E('div', { 'class': 'fm350-hero-meta' }, [
-					E('h2', {}, [ _('Интерактивный терминал AT'), E('span', { 'style': 'font-size:0.8rem; font-weight:600; color:#64748b;' }, 'Serial CLI') ]),
-					E('p', {}, _('Обмен через демон fm350d через эксклюзивный AT-порт · история команд по стрелкам ↑ / ↓'))
+					E('h2', {}, [ _('Интерактивный терминал AT'), E('span', { 'style': 'font-size:0.8rem; font-weight:600; color:#64748b;' }, _('Последовательный порт')) ]),
+					E('p', {}, _('Команды передаются через fm350d. Стрелки ↑ и ↓ открывают историю команд.'))
 				])
 			]),
 			E('div', { 'class': 'fm350-hero-status-pill' }, [
 				E('span', { 'style': 'width:8px; height:8px; border-radius:50%; background:#10b981;' }),
-				_('Канал готов · исключительный захват')
+				_('AT-порт выделен службе fm350d')
 			])
 		]);
 		wrap.appendChild(heroBanner);
@@ -868,7 +868,7 @@ return view.extend({
 		var mdInput = E('input', {
 			'class': 'fm350-at-input',
 			'type': 'text',
-			'placeholder': _('Команда shell модема (например, uname -a или ls /etc/init.d/)'),
+			'placeholder': _('Команда оболочки модема (например, uname -a или ls /etc/init.d/)'),
 			'autocomplete': 'off',
 			'spellcheck': 'false'
 		});
@@ -885,11 +885,11 @@ return view.extend({
 				mdOut.scrollTop = mdOut.scrollHeight;
 			});
 		});
-		var mdKeyBtn = sfBtn(_('Внедрить открытый ключ SSH'), '#d97706', function() {
+		var mdKeyBtn = sfBtn(_('Установить открытый ключ SSH'), '#d97706', function() {
 			mdKeyBtn.disabled = true;
 			api.sshBootstrap().then(function(res) {
 				mdKeyBtn.disabled = false;
-				api.notify(res, _('Открытый ключ внедрён в dropbear модема (идемпотентно)'));
+				api.notify(res, _('Открытый ключ SSH установлен на модеме'));
 			});
 		});
 		var mdChan = 'adb';
@@ -920,7 +920,7 @@ return view.extend({
 			E('div', { 'class': 'fm350-input-card' }, [ mdInput, mdRun ]),
 			mdOut,
 			E('div', { 'style': 'font-size:0.72rem; color:#94a3b8; margin-top:6px;' },
-				_('Канал ADB работает напрямую через USB; канал SSH — через цепочку перенаправления (при первом использовании нужно внедрить открытый ключ). Команды выполняются в модеме от root — не трогайте IMEI / элементы NV.'))
+				_('ADB подключается напрямую по USB, SSH использует перенаправление портов. Перед первым подключением по SSH установите открытый ключ. Команды выполняются на модеме от имени root. Не изменяйте IMEI и параметры NV.'))
 		]);
 
 		wrap.appendChild(E('div', { 'class': 'fm350-presets-card' }, [
@@ -986,7 +986,7 @@ return view.extend({
 			if (!sf.enabled) {
 				lines.push(E('div', {}, _(
 					'После включения демон перенаправит SSH модема (dropbear:22) через канал USB ADB в LAN маршрутизатора, '
-					+ 'что позволит подключаться к root shell модема прямо из локальной сети. На модемах без канала ADB ничего не происходит.')));
+					+ 'что позволит подключаться к командной оболочке модема от имени root прямо из локальной сети. На модемах без канала ADB ничего не происходит.')));
 				lines.push(row(_('Порт прослушивания LAN'), sf.lan_port || 2222));
 				lines.push(row(_('Порт adb forward'), sf.fwd_port || 2223));
 			} else {

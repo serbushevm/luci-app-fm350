@@ -159,6 +159,9 @@ mod tests {
             modem.set_timeout(Duration::from_secs(8)).unwrap();
             let cfg = Config {
                 at_port: slave.name().unwrap(),
+                // macOS 的伪终端不支持设置波特率（ENOTTY），仅测试时跳过设置。
+                #[cfg(target_os = "macos")]
+                baudrate: 0,
                 at_timeout: 1,
                 ..Config::default()
             };

@@ -377,16 +377,15 @@ body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-side-foot .mt5700-sms-fo
 }
 body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-side-foot .mt5700-sms-foot-row > span {
 	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
+	overflow-wrap: anywhere;
+	white-space: normal;
 	color: var(--sms-muted);
 	font-size: 11px;
 	line-height: 1.35;
 }
 body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-side-foot .mt5700-sms-foot-row .mt5700-btn {
 	flex: 0 0 auto;
-	min-height: 26px !important;
+	min-height: 40px !important;
 	padding: 3px 9px !important;
 	border: 1px solid var(--sms-line-strong) !important;
 	border-radius: 8px !important;
@@ -416,6 +415,7 @@ body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-chat {
 }
 body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-chat-head {
 	display: flex;
+	flex-wrap: wrap;
 	align-items: center;
 	flex: 0 0 auto;
 	gap: 10px;
@@ -481,10 +481,13 @@ body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-chat-actions {
 	display: flex;
 	align-items: center;
 	flex: 0 0 auto;
-	gap: 2px;
+	flex-wrap: wrap;
+	max-width: 100%;
+	margin-left: auto;
+	gap: 8px;
 }
 body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-chat-actions .mt5700-btn {
-	min-height: 30px !important;
+	min-height: 40px !important;
 	padding: 4px 10px !important;
 	border: 0 !important;
 	border-radius: 8px !important;
@@ -823,8 +826,16 @@ body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-hint {
 	padding: 0 17px 9px;
 	background: var(--sms-surface);
 	color: var(--sms-muted);
-	font-size: 10.5px;
+	font-size: 12px;
 	line-height: 1.4;
+	overflow-wrap: anywhere;
+}
+body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-hint.is-error {
+	color: #b42335;
+	font-weight: 600;
+}
+html.at-dark body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-hint.is-error {
+	color: #ff9ba6;
 }
 
 /* ---------- 6. 暗色细调 ---------- */
@@ -883,7 +894,6 @@ html.at-dark body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-empty-btn {
 		padding: 8px 10px;
 	}
 	body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-chat-actions .mt5700-btn {
-		min-height: 32px !important;
 		padding: 4px 8px !important;
 		font-size: 12px !important;
 	}
@@ -966,9 +976,6 @@ html.at-dark body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-empty-btn {
 		min-height: 52px;
 		padding: 7px 8px;
 		gap: 7px;
-		/* Получатель (номер) должен оставаться видимым целиком: действия переносятся
-		   на отдельную строку, только если рядом с несокращённым номером не помещаются. */
-		flex-wrap: wrap;
 	}
 	body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-chat-head .mt5700-sms-back {
 		display: inline-flex !important;
@@ -1012,12 +1019,7 @@ html.at-dark body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-empty-btn {
 	body.fm350-sms-page #view .mt5700-sms-shell.is-mobile-chat .mt5700-sms-channel-status {
 		display: none !important;
 	}
-	body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-chat-actions {
-		gap: 2px;
-		margin-left: auto;
-	}
 	body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-chat-actions .mt5700-btn {
-		min-height: 32px !important;
 		padding: 4px 8px !important;
 		border-radius: 8px !important;
 		font-size: 12.5px !important;
@@ -1086,7 +1088,6 @@ html.at-dark body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-empty-btn {
 	body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-hint {
 		min-height: 0;
 		padding: 0 12px 6px;
-		font-size: 10.5px;
 	}
 	body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-hint.is-empty {
 		display: none;
@@ -1115,9 +1116,6 @@ html.at-dark body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-empty-btn {
 	body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-conv {
 		padding-top: 10px;
 		padding-bottom: 10px;
-	}
-	body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-chat-actions .mt5700-btn {
-		min-height: 36px !important;
 	}
 }
 
