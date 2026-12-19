@@ -1091,6 +1091,23 @@ html.at-dark body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-empty-btn {
 	body.fm350-sms-page #view .mt5700-sms-shell .mt5700-sms-hint.is-empty {
 		display: none;
 	}
+	body.fm350-sms-page .mt5700-sms-archive-row .mt5700-btn {
+		min-height: 40px !important;
+	}
+}
+
+/* 窄屏归档列表：号码完整显示，操作按钮另起一行。 */
+@media (max-width: 480px) {
+	body.fm350-sms-page .mt5700-sms-modal .mt5700-sms-archive-row {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	body.fm350-sms-page .mt5700-sms-archive-row strong {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	body.fm350-sms-page .mt5700-sms-archive-row .mt5700-btn {
+		flex: 1 1 0;
+	}
 }
 
 /* 触屏设备：保证按钮/输入框可点按，但不放大顶栏文字键 */

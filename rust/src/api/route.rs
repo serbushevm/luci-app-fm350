@@ -636,7 +636,10 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
                 let now = Instant::now();
                 m.retain(|_, v| now.duration_since(*v) < SMS_DEDUP_WINDOW);
                 if m.contains_key(&dedup_key) {
-                    return err("Такое же SMS только что отправлено (защита от повторов 10 с); не отправляйте повторно");
+                    return err(&format!(
+                        "Повторный запрос на отправку SMS заблокирован. Такой же запрос поступил менее {} с назад.",
+                        SMS_DEDUP_WINDOW.as_secs()
+                    ));
                 }
                 m.insert(dedup_key, now);
             }
@@ -1221,6 +1224,29 @@ mod tests {
         );
         assert_eq!(j["ok"], Json::Bool(false));
         assert!(j["error"].as_str().unwrap().contains("Модем не обнаружен"));
+    }
+
+    /// 首次请求在串口预检时失败，重复请求不能提示短信已发送。
+    #[test]
+    fn sms_retry_after_preflight_failure_reports_duplicate_request() {
+        let at = AtHandle::new();
+        let cfg = Config {
+            at_port: "/dev/fm350-not-exist-sms-dedup".into(),
+            ..Default::default()
+        };
+        let payload = serde_json::json!({
+            "action": "send", "destination": "invalid", "message": "dedup-test"
+        });
+        let send = || dispatch(&at, &cfg, &Method::Post, "/api/sms", &empty_q(), &payload);
+        let first = send();
+        assert_eq!(first["ok"], false);
+        assert!(first["error"].as_str().unwrap().contains(&cfg.at_port));
+
+        let retry = send();
+        assert_eq!(retry["ok"], false);
+        let error = retry["error"].as_str().unwrap();
+        assert!(error.contains("Повторный запрос"));
+        assert!(!error.contains("отправлено"));
     }
 
     #[test]

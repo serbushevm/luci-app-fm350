@@ -1682,7 +1682,7 @@ function applyOp(state, host, dangerText, runFn, okMsg) {
 function applyLockBand(state, host, args, desc) {
 	return applyOp(state, host, desc, function() {
 		return api.lockBand(args);
-	}, 'Правила блокировки диапазонов успешно применены');
+	}, 'Команда настройки диапазонов отправлена');
 }
 
 function applyLockCell(state, host, args, desc) {
@@ -1694,7 +1694,7 @@ function applyLockCell(state, host, args, desc) {
 function applyRat(state, host, mode, desc) {
 	return applyOp(state, host, desc, function() {
 		return api.lockBand(String(mode));
-	}, 'Режим сети применён');
+	}, 'Команда выбора режима сети отправлена');
 }
 
 function quickLockPci(state, host, cell) {

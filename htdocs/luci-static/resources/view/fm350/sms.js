@@ -7,8 +7,8 @@
 
 /* 短信中心专用样式层：在 mt5700.css / global.css / vantage-compat.css 之后注入，
  * 用来收口主题（尤其 vantage 橄榄绿主按钮）对短信页的覆盖，并统一空态/输入区/移动端观感。 */
-var SMS_CSS_VERSION = '1.0.6';
-var MOBILE_CSS_VERSION = '1.0.9';
+var SMS_CSS_VERSION = '1.0.7';
+var MOBILE_CSS_VERSION = '1.0.10';
 function injectSmsCssLink(id, href) {
 	var link = document.getElementById(id);
 	if (!link) {
@@ -1387,22 +1387,23 @@ return L.view.extend({
 						var left = smsEl('div', {
 							'style': 'min-width:0;display:flex;flex-direction:column;gap:2px;'
 						});
-						left.appendChild(smsEl('strong', {}, c.number || 'Неизвестный номер'));
+						var label = c.number || 'Неизвестный номер';
+						left.appendChild(smsEl('strong', {}, label));
 						left.appendChild(smsEl('span', { 'class': 'mt5700-hint' },
 							(c.count || 0) + ' SMS · ' + AtWs.formatFlow(c.bytes)
 							+ (c.lastContent ? ' · ' + c.lastContent : '')));
 						row.appendChild(left);
 
 						var right = smsEl('div', {
-							'style': 'flex:0 0 auto;display:flex;gap:6px;'
+							'style': 'display:flex;gap:8px;'
 						});
 						var viewBtn = Mt5700.button('Просмотр', function () {
-					viewArchive(c.number);
-				}, 'ghost');
+							viewArchive(c.number);
+						}, 'ghost');
 						var delBtn = Mt5700.button('Удалить', function () {
-							Mt5700.confirm('Удалить локальный архив этого диалога?', function () {
+							Mt5700.confirm('Удалить локальный архив диалога «' + label + '»?', function () {
 								dropArchiveConversation(c.number, false);
-							});
+							}, 'Удалить');
 						}, 'danger');
 						right.appendChild(viewBtn);
 						right.appendChild(delBtn);

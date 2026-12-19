@@ -42,7 +42,7 @@ var OBJ_SMS = 'luci.fm350.sms';
 var FM350_CSS_VERSION = '1.0.0';
 var DIALOG_CSS_VERSION = '1.0.0';
 var CONTROLS_CSS_VERSION = '1.0.1';
-var MOBILE_CSS_VERSION = '1.0.9';
+var MOBILE_CSS_VERSION = '1.0.10';
 
 function cssLinkReady(link) {
 	if (!link) return Promise.resolve();

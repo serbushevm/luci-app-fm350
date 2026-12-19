@@ -470,7 +470,7 @@ function injectFrostedGlassTheme() {
 			font-size: 0.68rem; font-weight: 700; color: #64748b;
 			background: rgba(100, 116, 139, 0.1); padding: 1px 5px; border-radius: 5px; flex: 0 0 auto;
 		}
-		.fm350-sensor-name { font-size: 0.74rem; font-weight: 600; color: #334155; overflow-wrap: break-word; }
+		.fm350-sensor-name { font-size: 0.74rem; font-weight: 600; color: #334155; overflow-wrap: anywhere; }
 		.fm350-sensor-temp-box {
 			display: flex; align-items: baseline; justify-content: space-between;
 			gap: 4px; margin-top: 2px; margin-bottom: 6px;
