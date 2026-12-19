@@ -225,15 +225,18 @@ impl Readiness {
     pub fn reason(&self) -> String {
         let mut why: Vec<String> = Vec::new();
         if !matches!(self.sim_ready, Some(true)) {
-            why.push("SIM 未就绪".to_string());
+            why.push("SIM не готова".to_string());
         }
         if !matches!(self.cfun, Some(1)) {
-            why.push(format!("模组未在线（CFUN={}）", fmt_opt(self.cfun)));
+            why.push(format!("Модем не в сети (CFUN={})", fmt_opt(self.cfun)));
         }
         if !matches!(self.reg_state, Some(1) | Some(5)) {
-            why.push(format!("网络未注册（CEREG={}）", fmt_opt(self.reg_state)));
+            why.push(format!(
+                "Нет регистрации в сети (CEREG={})",
+                fmt_opt(self.reg_state)
+            ));
         }
-        why.join("，")
+        why.join(", ")
     }
 }
 
@@ -241,7 +244,7 @@ impl Readiness {
 fn fmt_opt<T: std::fmt::Display>(v: Option<T>) -> String {
     match v {
         Some(v) => v.to_string(),
-        None => "未知".into(),
+        None => "неизвестно".into(),
     }
 }
 
@@ -279,7 +282,7 @@ pub fn set_apn(
     pdp_type: &str,
 ) -> AtResult<String> {
     if apn.is_empty() {
-        return Err("APN 不能为空".to_string());
+        return Err("APN не может быть пустым".to_string());
     }
     run_as(at, prio, cfg, &at_cmd::set_apn(cfg.cid, pdp_type, apn))
 }
@@ -615,7 +618,7 @@ pub fn dial(at: &AtHandle, cfg: &Config) -> AtResult<PdpState> {
     if attach == Some(false) {
         if !reg_ok {
             return Err(format!(
-                "EPS 未附着且网络未注册（CEREG={}，CGATT=0），等待注册后再拨",
+                "Нет attach EPS и нет регистрации в сети (CEREG={}, CGATT=0): подключение отложено до регистрации",
                 fmt_opt(pre.reg_state)
             ));
         }
@@ -634,7 +637,7 @@ pub fn dial(at: &AtHandle, cfg: &Config) -> AtResult<PdpState> {
         }
         if !attached {
             return Err(format!(
-                "EPS 附着未在 {} 秒内完成（已注册，CGATT 仍为 0）",
+                "Attach EPS не завершён за {} с (есть регистрация, CGATT по-прежнему 0)",
                 ATTACH_POLLS * ATTACH_POLL_INTERVAL.as_secs() as u32
             ));
         }
@@ -669,7 +672,7 @@ pub fn dial(at: &AtHandle, cfg: &Config) -> AtResult<PdpState> {
         before = poll_for_address(at, prio, cfg);
         if before.bearer_is_ims {
             return Err(format!(
-                "重新下发数据 APN {} 后激活承载仍为 IMS（{}），跳过该承载",
+                "После повторной отправки APN данных {} активный канал по-прежнему IMS ({}); канал пропущен",
                 cfg.apn, before.bearer_apn
             ));
         }
@@ -704,14 +707,14 @@ pub fn dial(at: &AtHandle, cfg: &Config) -> AtResult<PdpState> {
                 }
             }
         }
-        let mut msg = format!("激活 PDP 失败: {}", r.replace('\n', " "));
+        let mut msg = format!("Не удалось активировать PDP: {}", r.replace('\n', " "));
         if dup {
-            msg.push_str("（模组报告重复激活，但上下文中未取到任何地址）");
+            msg.push_str(" (модем сообщил о повторной активации, но в контексте не получено ни одного адреса)");
         }
         // 失败时才做体检：成功路径上一条额外命令都不发
         let rd = readiness(at, prio, cfg);
         if !rd.ok() {
-            msg.push_str(&format!("；前置体检：{}", rd.reason()));
+            msg.push_str(&format!("; предварительная проверка: {}", rd.reason()));
         }
         return Err(msg);
     }
@@ -719,7 +722,7 @@ pub fn dial(at: &AtHandle, cfg: &Config) -> AtResult<PdpState> {
     // PDP 激活后地址可能晚一步就绪，轮询几次（任一地址族到位即可）
     let st = poll_for_address(at, prio, cfg);
     if !st.active && !st.has_address() {
-        return Err("PDP 激活后未取得任何地址（IPv4/IPv6）".to_string());
+        return Err("После активации PDP не получено ни одного адреса (IPv4/IPv6)".to_string());
     }
     Ok(st)
 }
@@ -939,9 +942,9 @@ mod readiness_tests {
         };
         assert!(!r.ok());
         let why = r.reason();
-        assert!(why.contains("SIM 未就绪"), "{}", why);
-        assert!(why.contains("未在线"), "{}", why);
-        assert!(why.contains("未注册"), "{}", why);
+        assert!(why.contains("SIM не готова"), "{}", why);
+        assert!(why.contains("не в сети"), "{}", why);
+        assert!(why.contains("регистрации"), "{}", why);
     }
 
     #[test]

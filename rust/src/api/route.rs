@@ -41,8 +41,8 @@ fn modem_absent(cfg: &Config) -> Option<String> {
 
     if fm350.is_empty() {
         return Some(format!(
-            "模组未识别：配置的 AT 口 {} 不存在，且未发现 FM350（0e8d:7127 / 2cb7）串口。\
-请检查模组供电与 USB 枚举，或到「高级配置 → AT 串口管理」重新扫描选择端口",
+            "Модем не обнаружен: настроенный AT-порт {} не существует, а порты FM350 (0e8d:7127 / 2cb7) не найдены. \
+             Проверьте питание модема и USB-подключение либо повторите сканирование и выберите порт в разделе «Управление AT-портом»",
             cfg.at_port
         ));
     }
@@ -55,15 +55,14 @@ fn modem_absent(cfg: &Config) -> Option<String> {
             if p.stable.is_empty() {
                 p.path.clone()
             } else {
-                format!("{}（稳定标识 {}）", p.path, p.stable)
+                format!("{} (стабильный идентификатор {})", p.path, p.stable)
             }
         })
         .collect::<Vec<_>>()
-        .join("、");
+        .join(", ");
     Some(format!(
-        "AT 口不可用：配置的 {} 不存在（模组在线，但可能 USB 重枚举后编号已漂移）。\
-当前发现 {} 个 FM350 候选串口：{}。\
-请到「高级配置 → AT 串口管理」重新选择端口（推荐选 ★ 稳定路径，编号漂移不受影响）",
+        "AT-порт недоступен: настроенный {} не существует (модем в сети, но нумерация могла сдвинуться после повторной энумерации USB). \
+         Найдено портов-кандидатов FM350: {}. Список: {}. Выберите порт заново в разделе «Управление AT-портом» (рекомендуется путь с ★ — стабильный путь не зависит от сдвига нумерации)",
         cfg.at_port,
         fm350.len(),
         list
@@ -89,7 +88,7 @@ pub fn dispatch(
         // 手动触发一次尽快同步：后台 task 在 1 秒内响应，接口本身立即返回。
         "/api/time/sync" => {
             if !cfg.ntp_enable {
-                err("NTP 时间同步已关闭，请先勾选启用并保存配置")
+                err("Синхронизация времени по NTP отключена; сначала включите её и сохраните настройки")
             } else {
                 crate::nettime::request_sync();
                 ok(serde_json::json!({
@@ -196,14 +195,14 @@ pub fn dispatch(
                 let r = match channel.as_str() {
                     "adb" => crate::daemon::sshfwd::adb_exec(&cmd),
                     "ssh" => crate::daemon::sshfwd::ssh_exec(cfg, &cmd),
-                    _ => Err("channel 必须为 adb 或 ssh".to_string()),
+                    _ => Err("channel должен быть adb или ssh".to_string()),
                 };
                 match r {
                     Ok(v) => ok(serde_json::json!({ "result": v })),
                     Err(e) => err(&e),
                 }
             } else {
-                err("仅支持 POST")
+                err("Поддерживается только POST")
             }
         }
 
@@ -218,7 +217,7 @@ pub fn dispatch(
                     Err(e) => err(&e),
                 }
             } else {
-                err("仅支持 POST")
+                err("Поддерживается только POST")
             }
         }
 
@@ -266,7 +265,7 @@ pub fn dispatch(
         "/api/at" => {
             let cmd = arg_str(payload, q, "cmd").unwrap_or_default();
             if cmd.trim().is_empty() {
-                return err("缺少 cmd");
+                return err("Отсутствует параметр cmd");
             }
             if crate::at::is_imei_write(&cmd) {
                 return err(&crate::at::imei_block_reason(&cmd));
@@ -324,7 +323,7 @@ pub fn dispatch(
                 return err(&e);
             }
             let Some(slot) = arg_u32(payload, q, "slot") else {
-                return err("slot 参数缺失或非法（应为 0 或 1）");
+                return err("Параметр slot отсутствует или недопустим (должен быть 0 или 1)");
             };
             at_err(crate::modem::set_sim_slot(at, cfg, slot))
         }
@@ -333,7 +332,7 @@ pub fn dispatch(
                 return err(&e);
             }
             let Some(mode) = arg_u32(payload, q, "mode") else {
-                return err("mode 参数缺失或非法（0=最低功能，1=在线）");
+                return err("Параметр mode отсутствует или недопустим (0 = минимальная функциональность, 1 = онлайн)");
             };
             at_err(crate::modem::set_cfun(at, cfg, mode))
         }
@@ -342,7 +341,7 @@ pub fn dispatch(
                 return err(&e);
             }
             let Some(mode) = arg_u32(payload, q, "mode") else {
-                return err("mode 参数缺失或非法（应为十进制模式值，如 40）");
+                return err("Параметр mode отсутствует или недопустим (нужно десятичное значение режима, например 40)");
             };
             at_err(crate::modem::set_usb_mode(at, cfg, mode))
         }
@@ -363,7 +362,7 @@ pub fn dispatch(
             let number = arg_str(payload, q, "number").unwrap_or_default();
             let text = arg_str(payload, q, "text").unwrap_or_default();
             if number.is_empty() {
-                return err("缺少收件人号码");
+                return err("Отсутствует номер получателя");
             }
             if let Some(e) = modem_absent(cfg) {
                 return err(&e);
@@ -375,7 +374,7 @@ pub fn dispatch(
                 Some(e) => err(&e),
                 None => at_err(crate::sms::delete(at, cfg, i)),
             },
-            None => err("缺少 index"),
+            None => err("Отсутствует параметр index"),
         },
         "/api/sms/storage" => {
             if let Some(e) = modem_absent(cfg) {
@@ -465,10 +464,14 @@ pub fn dispatch(
                                     &st.gw4,
                                     &st.netmask4,
                                 ) {
-                                    Ok(_) => {
-                                        Ok(format!("拨号成功 IPv4={} IPv6={}", st.ipv4, st.ipv6))
-                                    }
-                                    Err(e) => Err(format!("拨号成功但网络配置失败: {}", e)),
+                                    Ok(_) => Ok(format!(
+                                        "Подключение выполнено, IPv4={} IPv6={}",
+                                        st.ipv4, st.ipv6
+                                    )),
+                                    Err(e) => Err(format!(
+                                        "Подключение выполнено, но настройка сети не удалась: {}",
+                                        e
+                                    )),
                                 }
                             }
                             Err(e) => Err(e),
@@ -478,8 +481,8 @@ pub fn dispatch(
                         Err(e) => err(&e),
                     }
                 }
-                "" => err("缺少 kind"),
-                other => err(&format!("未知任务类型: {}", other)),
+                "" => err("Отсутствует параметр kind"),
+                other => err(&format!("Неизвестный тип задачи: {}", other)),
             }
         }
         // 查询：带 id 返回单个任务，不带返回全部。
@@ -492,14 +495,14 @@ pub fn dispatch(
             } else {
                 match tm.status(&id) {
                     Some(info) => ok(serde_json::json!({ "task": info })),
-                    None => err(&format!("任务不存在: {}", id)),
+                    None => err(&format!("Задача не существует: {}", id)),
                 }
             }
         }
         "/api/task/cancel" => {
             let id = arg_str(payload, q, "id").unwrap_or_default();
             if id.is_empty() {
-                return err("缺少 id");
+                return err("Отсутствует параметр id");
             }
             match crate::async_runtime::global().cancel(&id) {
                 Ok(info) => ok(serde_json::json!({ "task": info })),
@@ -513,7 +516,7 @@ pub fn dispatch(
             let key = arg_str(payload, q, "key").unwrap_or_default();
             let val = arg_str(payload, q, "value").unwrap_or_default();
             if key.is_empty() {
-                return err("缺少 key");
+                return err("Отсутствует параметр key");
             }
             let first = key.chars().next().unwrap_or(' ');
             if !(first.is_ascii_lowercase() || first == '_')
@@ -521,7 +524,7 @@ pub fn dispatch(
                     .chars()
                     .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_')
             {
-                return err("键名不合法");
+                return err("Недопустимое имя ключа");
             }
             let mut obj = serde_json::Map::new();
             obj.insert(key, Json::String(val));
@@ -539,10 +542,10 @@ pub fn dispatch(
             let channel = arg_str(payload, q, "channel").unwrap_or_default();
             let cmd = arg_str(payload, q, "cmd").unwrap_or_default();
             if channel != "adb" && channel != "ssh" {
-                return err("通道必须是 adb 或 ssh");
+                return err("Канал должен быть adb или ssh");
             }
             if cmd.trim().is_empty() {
-                return err("缺少要执行的命令");
+                return err("Отсутствует команда для выполнения");
             }
             let r = if channel == "adb" {
                 crate::daemon::sshfwd::adb_exec(&cmd)
@@ -555,7 +558,7 @@ pub fn dispatch(
             }
         }
 
-        _ => err(&format!("未知路径: {}", path)),
+        _ => err(&format!("Неизвестный путь: {}", path)),
     }
 }
 
@@ -622,7 +625,7 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
             let number = arg_str(payload, q, "destination").unwrap_or_default();
             let text = arg_str(payload, q, "message").unwrap_or_default();
             if number.is_empty() || text.is_empty() {
-                return err("缺少收件人号码或短信内容");
+                return err("Отсутствует номер получателя или текст SMS");
             }
             // 重复提交保护：同一号码+正文 10s 内只接受一次（覆盖浏览器重试、
             // 用户连点、按钮置灰前的第三击）。返回明确错误而非静默吞掉。
@@ -633,7 +636,7 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
                 let now = Instant::now();
                 m.retain(|_, v| now.duration_since(*v) < SMS_DEDUP_WINDOW);
                 if m.contains_key(&dedup_key) {
-                    return err("相同短信刚已提交（10 秒防重复窗口），请勿重复点击");
+                    return err("Такое же SMS только что отправлено (защита от повторов 10 с); не отправляйте повторно");
                 }
                 m.insert(dedup_key, now);
             }
@@ -648,14 +651,19 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
                         "outcome": "accepted",
                         "reference": r,
                         "parts": [{ "partNumber": 1, "partsCount": 1, "outcome": "accepted" }],
-                        "message": "模组已确认提交",
+                        "message": "Модем подтвердил приём",
                     }))
                 }
                 Err(e) => {
                     // 分类与 MT5700 一致：网络侧明确拒绝 = rejected；
                     // 超时静默（结果不明，可能已发走）= unknown，前端绝不自动重发。
                     let rejected = e.contains("+CMS ERROR") || e.contains("CMS ERROR");
-                    let unknown = e.contains("超时") || e.contains("无应答");
+                    // Токены — часть контракта с текстами ошибок AT-уровня (at/mod.rs,
+                    // at/handle.rs, at/queue.rs): при переводе сообщений их нужно согласовать.
+                    let unknown = {
+                        let msg = e.to_lowercase();
+                        msg.contains("тайм-аут") || msg.contains("не отвечает")
+                    };
                     let outcome = if rejected {
                         "rejected"
                     } else if unknown {
@@ -673,7 +681,7 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
         }
         "delete" => {
             let Some(indices) = payload.get("indices").and_then(|v| v.as_array()) else {
-                return err("缺少 indices");
+                return err("Отсутствует параметр indices");
             };
             if let Some(e) = modem_absent(cfg) {
                 return err(&e);
@@ -711,7 +719,7 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
         "set_smsc" => {
             let n = arg_str(payload, q, "number").unwrap_or_default();
             if n.is_empty() {
-                return err("缺少短信中心号码");
+                return err("Отсутствует номер центра SMS");
             }
             if let Some(e) = modem_absent(cfg) {
                 return err(&e);
@@ -737,7 +745,7 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
                 if crate::sms_mode::renew(id, ttl) {
                     ok(serde_json::json!({ "sessionId": id, "ttlMs": ttl.as_millis() as u64 }))
                 } else {
-                    err("会话不存在或已过期")
+                    err("Сеанс не существует или истёк")
                 }
             }
         }
@@ -762,7 +770,7 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
         "store_read" => {
             let number = arg_str(payload, q, "number").unwrap_or_default();
             if number.is_empty() {
-                return err("缺少 number");
+                return err("Отсутствует параметр number");
             }
             let recs = crate::sms::archive::read_records(&number);
             ok(serde_json::json!({ "entries": recs, "count": recs.len() }))
@@ -770,7 +778,7 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
         "store_drop" => {
             let number = arg_str(payload, q, "number").unwrap_or_default();
             if number.is_empty() {
-                return err("缺少 number");
+                return err("Отсутствует параметр number");
             }
             let all = payload
                 .get("all")
@@ -795,8 +803,8 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
             let n = crate::sms::archive::drop(&number, &fps, all);
             ok(serde_json::json!({ "dropped": if n == usize::MAX { -1 } else { n as i64 } }))
         }
-        "" => err("缺少 action"),
-        other => err(&format!("未知短信动作: {}", other)),
+        "" => err("Отсутствует параметр action"),
+        other => err(&format!("Неизвестное SMS-действие: {}", other)),
     }
 }
 
@@ -913,7 +921,7 @@ fn dial(at: &AtHandle, cfg: &Config, payload: &Json) -> Json {
             let mut msg = e;
             if let Some(b) = crate::modem::bind_status(at, &c2) {
                 if !b.host_bound() {
-                    msg.push_str(&format!("；数据通道体检：{}", b.verdict()));
+                    msg.push_str(&format!("; проверка канала данных: {}", b.verdict()));
                 }
             }
             err(&msg)
@@ -1024,7 +1032,7 @@ mod tests {
         let cfg = Config::default();
         let r = modem_absent(&cfg);
         let msg = r.expect("无串口环境下必须判为模组缺席");
-        assert!(msg.contains("模组未识别"), "错误信息: {}", msg);
+        assert!(msg.contains("Модем не обнаружен"), "错误信息: {}", msg);
         assert!(msg.contains(&cfg.at_port), "必须带上当前配置端口: {}", msg);
     }
 
@@ -1037,7 +1045,7 @@ mod tests {
         let j = dispatch(&at, &cfg, &Method::Post, "/api/at", &empty_q(), &payload);
         assert_eq!(j["ok"], Json::Bool(false));
         assert!(
-            j["error"].as_str().unwrap().contains("模组未识别"),
+            j["error"].as_str().unwrap().contains("Модем не обнаружен"),
             "错误信息: {}",
             j["error"]
         );
@@ -1072,7 +1080,7 @@ mod tests {
             &Json::Null,
         );
         assert_eq!(j["ok"], Json::Bool(false));
-        assert!(j["error"].as_str().unwrap().contains("未知路径"));
+        assert!(j["error"].as_str().unwrap().contains("Неизвестный путь"));
     }
 
     /// IMEI 写入必须被拦在 AT 透传口之外 —— 这是不可逆操作。
@@ -1091,7 +1099,7 @@ mod tests {
         let at = AtHandle::new();
         let cfg = Config::default();
         let j = dispatch(&at, &cfg, &Method::Post, "/api/at", &empty_q(), &Json::Null);
-        assert_eq!(j["error"], Json::String("缺少 cmd".into()));
+        assert_eq!(j["error"], Json::String("Отсутствует параметр cmd".into()));
     }
 
     #[test]
@@ -1189,7 +1197,7 @@ mod tests {
         assert!(j["status"]["reason"]
             .as_str()
             .unwrap()
-            .contains("模组未识别"));
+            .contains("Модем не обнаружен"));
     }
 
     #[test]
@@ -1212,7 +1220,7 @@ mod tests {
             &payload,
         );
         assert_eq!(j["ok"], Json::Bool(false));
-        assert!(j["error"].as_str().unwrap().contains("模组未识别"));
+        assert!(j["error"].as_str().unwrap().contains("Модем не обнаружен"));
     }
 
     #[test]
@@ -1230,7 +1238,7 @@ mod tests {
             let j = dispatch(&at, &cfg, &Method::Post, "/api/sms", &empty_q(), &payload);
             assert_eq!(j["ok"], Json::Bool(false), "action={}", action);
             assert!(
-                j["error"].as_str().unwrap().contains("模组未识别"),
+                j["error"].as_str().unwrap().contains("Модем не обнаружен"),
                 "action={}",
                 action
             );

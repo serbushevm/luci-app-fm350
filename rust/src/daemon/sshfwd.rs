@@ -96,7 +96,9 @@ pub fn snapshot() -> serde_json::Value {
     let s = STATE.lock().map(|g| g.clone());
     match s {
         Ok(s) => json!(s),
-        Err(_) => json!({ "error": "状态锁被占（巡检线程持锁异常）" }),
+        Err(_) => {
+            json!({ "error": "Блокировка состояния занята (поток проверки удерживает её дольше обычного)" })
+        }
     }
 }
 
@@ -150,7 +152,7 @@ impl SshFwdWatch {
 
         if lan == 0 || fwd == 0 {
             s.supported = false;
-            s.detail = "SSH 转发端口配置非法（0）".into();
+            s.detail = "Недопустимая настройка порта SSH-перенаправления (0)".into();
             self.apply(s);
             return;
         }
@@ -158,7 +160,9 @@ impl SshFwdWatch {
         // 1) 环境支持：缺 adb/socat 时到此为止，零副作用。
         if !real("command -v adb >/dev/null 2>&1 && command -v socat >/dev/null 2>&1").0 {
             s.supported = false;
-            s.detail = "系统缺少 adb 或 socat，SSH 转发在此设备上不可用".into();
+            s.detail =
+                "В системе нет adb или socat; SSH-перенаправление на этом устройстве недоступно"
+                    .into();
             self.apply(s);
             return;
         }
@@ -172,9 +176,10 @@ impl SshFwdWatch {
             s.adb_online = false;
             s.forward_ok = false;
             s.detail = if s.socat_running {
-                "ADB 设备离线，等待重连（LAN 监听保持）".into()
+                "Устройство ADB не в сети, ожидание переподключения (прослушивание LAN сохраняется)"
+                    .into()
             } else {
-                "ADB 设备离线".into()
+                "Устройство ADB не в сети".into()
             };
             self.apply(s);
             return;
@@ -193,7 +198,7 @@ impl SshFwdWatch {
             let (ok, out) = real(&format!("adb forward tcp:{} tcp:22 2>&1", fwd));
             s.forward_ok = ok;
             if !ok {
-                s.detail = format!("adb forward 建立失败：{}", out);
+                s.detail = format!("Не удалось настроить adb forward: {}", out);
             }
         }
 
@@ -220,7 +225,7 @@ impl SshFwdWatch {
         if occupied {
             s.port_conflict = true;
             s.detail = format!(
-                "端口 {} 已被其它进程占用（如旧版独立转发服务），内置转发未启动",
+                "Порт {} занят другим процессом (например, отдельной службой перенаправления старой версии); встроенное перенаправление не запущено",
                 lan
             );
             return;
@@ -257,11 +262,12 @@ impl SshFwdWatch {
                 if alive && out.contains("ALIVE") {
                     s.socat_running = true;
                 } else {
-                    s.detail = "socat 拉起后立即退出（见 logread 中 socat 输出）".into();
+                    s.detail =
+                        "socat завершается сразу после запуска (см. вывод socat в logread)".into();
                 }
             }
             Err(e) => {
-                s.detail = format!("socat 拉起失败：{}", e);
+                s.detail = format!("Не удалось запустить socat: {}", e);
             }
         }
     }
@@ -326,10 +332,12 @@ const EXEC_TIMEOUT: u64 = 15;
 pub fn adb_exec(cmd: &str) -> Result<String, String> {
     let cmd = cmd.trim();
     if cmd.is_empty() {
-        return Err("命令为空".into());
+        return Err("Пустая команда".into());
     }
     if !adb_online() {
-        return Err("ADB 设备离线，无法执行（等待重连中）".into());
+        return Err(
+            "Устройство ADB не в сети, выполнение невозможно (ожидание переподключения)".into(),
+        );
     }
     let (ok, out) = real(&format!(
         "timeout {t} adb shell {c} 2>&1",
@@ -341,7 +349,10 @@ pub fn adb_exec(cmd: &str) -> Result<String, String> {
     }
     if !ok {
         return Err(if out.is_empty() {
-            format!("adb shell 执行失败（超时 {}s）", EXEC_TIMEOUT)
+            format!(
+                "Не удалось выполнить adb shell (тайм-аут {} с)",
+                EXEC_TIMEOUT
+            )
         } else {
             out
         });
@@ -356,10 +367,12 @@ pub fn adb_exec(cmd: &str) -> Result<String, String> {
 /// 建议用户在模组侧关闭空密码登录（本插件不代改模组 sshd 配置）。
 pub fn ssh_bootstrap() -> Result<String, String> {
     if !real("command -v dbclient >/dev/null 2>&1 && command -v dropbearkey >/dev/null 2>&1").0 {
-        return Err("router 缺少 dbclient / dropbearkey（dropbear 客户端组件）".into());
+        return Err(
+            "На маршрутизаторе нет dbclient / dropbearkey (клиентские компоненты dropbear)".into(),
+        );
     }
     if !adb_online() {
-        return Err("ADB 设备离线，无法注入公钥".into());
+        return Err("Устройство ADB не в сети, внедрить открытый ключ невозможно".into());
     }
     if !real(&format!("[ -f {k} ]", k = CLIENT_KEY)).0 {
         let (ok, out) = real(&format!(
@@ -367,7 +380,7 @@ pub fn ssh_bootstrap() -> Result<String, String> {
             k = CLIENT_KEY
         ));
         if !ok {
-            return Err(format!("生成客户端密钥失败：{}", out));
+            return Err(format!("Не удалось создать клиентский ключ: {}", out));
         }
     }
     let (ok, pubkey) = real(&format!(
@@ -375,7 +388,7 @@ pub fn ssh_bootstrap() -> Result<String, String> {
         k = CLIENT_KEY
     ));
     if !ok || pubkey.trim().is_empty() {
-        return Err("提取客户端公钥失败".into());
+        return Err("Не удалось извлечь открытый ключ клиента".into());
     }
     let pk = pubkey.trim();
     // 公钥内容为算法名 + base64 + 注释，不含引号；双层引号：router sh 的
@@ -385,22 +398,24 @@ pub fn ssh_bootstrap() -> Result<String, String> {
         pk = pk
     ));
     if !ok {
-        return Err(format!("公钥注入失败：{}", out));
+        return Err(format!("Не удалось внедрить открытый ключ: {}", out));
     }
-    Ok("公钥已就位（幂等注入）".into())
+    Ok("Открытый ключ на месте (идемпотентное внедрение)".into())
 }
 
 /// 经 SSH 通道（adb forward → 模组 dropbear，密钥免密）下发 shell 命令。
 pub fn ssh_exec(cfg: &crate::config::Config, cmd: &str) -> Result<String, String> {
     let cmd = cmd.trim();
     if cmd.is_empty() {
-        return Err("命令为空".into());
+        return Err("Пустая команда".into());
     }
     if !real("command -v dbclient >/dev/null 2>&1").0 {
-        return Err("router 缺少 dbclient".into());
+        return Err("На маршрутизаторе нет dbclient".into());
     }
     if !real(&format!("[ -f {k} ]", k = CLIENT_KEY)).0 {
-        return Err("尚未注入 SSH 公钥，请先点击「注入 SSH 公钥」".into());
+        return Err(
+            "Открытый ключ SSH ещё не внедрён; сначала нажмите «Внедрить открытый ключ SSH»".into(),
+        );
     }
     let (ok, out) = real(&format!(
         "timeout {t} dbclient -y -i {k} root@127.0.0.1:{p} {c} 2>&1",
@@ -411,7 +426,7 @@ pub fn ssh_exec(cfg: &crate::config::Config, cmd: &str) -> Result<String, String
     ));
     if !ok {
         return Err(if out.is_empty() {
-            format!("SSH 执行失败（超时 {}s；请确认转发链已就绪）", EXEC_TIMEOUT)
+            format!("Не удалось выполнить SSH (тайм-аут {} с; убедитесь, что цепочка перенаправления готова)", EXEC_TIMEOUT)
         } else {
             out
         });

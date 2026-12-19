@@ -370,12 +370,13 @@ fn retry_waiting(retry_at: Option<&Instant>, now: Instant) -> bool {
 /// 这些状态下 modem::dial 会在前置体检阶段直接返回，不涉及真实故障，
 /// 日志降为 info 以免无卡设备反复刷 warn/err。文案与 pdp.rs 保持同步。
 fn is_no_service_error(msg: &str) -> bool {
-    msg.contains("网络未注册")
-        || msg.contains("EPS 未附着")
-        || msg.contains("附着未在")
-        || msg.contains("CEREG=")
-        || msg.contains("CGATT")
-        || msg.contains("SIM 未就绪")
+    let msg = msg.to_lowercase();
+    msg.contains("нет регистрации в сети")
+        || msg.contains("нет attach eps")
+        || msg.contains("attach eps не завершён")
+        || msg.contains("cereg=")
+        || msg.contains("cgatt")
+        || msg.contains("sim не готова")
 }
 
 /// 补开机自启并在确有修正时打印。
@@ -436,17 +437,23 @@ mod tests {
     #[test]
     fn no_service_errors_are_recognized() {
         assert!(is_no_service_error(
-            "EPS 未附着且网络未注册（CEREG=0，CGATT=0），等待注册后再拨"
+            "Нет attach EPS и нет регистрации в сети (CEREG=0, CGATT=0): подключение отложено до регистрации"
         ));
         assert!(is_no_service_error(
-            "EPS 附着未在 20 秒内完成（已注册，CGATT 仍为 0）"
+            "Attach EPS не завершён за 20 с (есть регистрация, CGATT по-прежнему 0)"
         ));
-        assert!(is_no_service_error("前置体检：SIM 未就绪，网络未注册"));
+        assert!(is_no_service_error(
+            "Предварительная проверка: SIM не готова, нет регистрации в сети"
+        ));
         // 真实故障必须保持 warn 级别
-        assert!(!is_no_service_error("激活 PDP 失败: +CME ERROR: 100"));
-        assert!(!is_no_service_error("配置网络失败: 接口不存在"));
         assert!(!is_no_service_error(
-            "PDP 激活后未取得任何地址（IPv4/IPv6）"
+            "Не удалось активировать PDP: +CME ERROR: 100"
+        ));
+        assert!(!is_no_service_error(
+            "Ошибка настройки сети: интерфейс не существует"
+        ));
+        assert!(!is_no_service_error(
+            "После активации PDP не получено ни одного адреса (IPv4/IPv6)"
         ));
     }
 

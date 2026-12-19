@@ -24,10 +24,10 @@ use super::{Concat, Sms, Storage};
 pub fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
     let s: String = s.chars().filter(|c| !c.is_whitespace()).collect();
     if !s.len().is_multiple_of(2) {
-        return Err("PDU 长度为奇数".to_string());
+        return Err("Длина PDU нечётная".to_string());
     }
     if !s.chars().all(|c| c.is_ascii_hexdigit()) {
-        return Err("PDU 含非十六进制字符".to_string());
+        return Err("PDU содержит не-шестнадцатеричные символы".to_string());
     }
     (0..s.len())
         .step_by(2)
@@ -158,7 +158,7 @@ fn decode_udh_concat(udh: &[u8]) -> Option<Concat> {
 pub fn decode_pdu(index: i64, status: i64, pdu: &str) -> Result<Sms, String> {
     let b = hex_decode(pdu)?;
     if b.is_empty() {
-        return Err("PDU 为空".to_string());
+        return Err("PDU пуст".to_string());
     }
     let mut i = 0usize;
 
@@ -166,7 +166,7 @@ pub fn decode_pdu(index: i64, status: i64, pdu: &str) -> Result<Sms, String> {
     let smsc_len = b[i] as usize;
     i += 1 + smsc_len;
     if i + 2 > b.len() {
-        return Err("PDU 过短".to_string());
+        return Err("PDU слишком короткий".to_string());
     }
 
     let pdu_type = b[i];
@@ -305,10 +305,10 @@ pub fn build_submit_pdu(number: &str, text: &str) -> Result<(String, usize), Str
         (0x81u8, number.to_string())
     };
     if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
-        return Err("收件人号码格式无效".to_string());
+        return Err("Недопустимый формат номера получателя".to_string());
     }
     if digits.len() > 20 {
-        return Err("收件人号码过长（最多 20 位数字）".to_string());
+        return Err("Номер получателя слишком длинный (не более 20 цифр)".to_string());
     }
 
     // 地址按数字成对交换，奇数位末字节高半字节填 0xF
@@ -341,7 +341,7 @@ pub fn build_submit_pdu(number: &str, text: &str) -> Result<(String, usize), Str
     if let Some(septets) = gsm7::string_to_gsm7(text) {
         if septets.len() > 160 {
             return Err(
-                "短信内容超出单条长度限制（GSM-7 最多 160 字符），请缩短后重发".to_string(),
+                "Текст SMS превышает предел для одного сообщения (GSM-7 — не более 160 символов); сократите и отправьте снова".to_string(),
             );
         }
         tpdu.push(0x00); // TP-DCS: 7-bit
@@ -351,7 +351,7 @@ pub fn build_submit_pdu(number: &str, text: &str) -> Result<(String, usize), Str
         let ucs2 = gsm7::utf8_to_ucs2(text);
         if ucs2.len() > 140 {
             return Err(
-                "短信内容超出单条长度限制（中文/UCS2 最多 70 字符），请缩短后重发".to_string(),
+                "Текст SMS превышает предел для одного сообщения (UCS-2 — не более 70 символов); сократите и отправьте снова".to_string(),
             );
         }
         tpdu.push(0x08); // TP-DCS: UCS2

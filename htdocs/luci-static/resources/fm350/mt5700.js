@@ -307,10 +307,10 @@ var Mt5700 = (function () {
 
 		// 列标题: 基站发射 / 模组接收
 		var ht = svgEl('text', { x: '46', y: '30', 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': '9', 'font-family': 'sans-serif', 'letter-spacing': '1' });
-		ht.textContent = '基站 TX';
+		ht.textContent = 'БС: TX';
 		svg.appendChild(ht);
 		var hr = svgEl('text', { x: '274', y: '30', 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': '9', 'font-family': 'sans-serif', 'letter-spacing': '1' });
-		hr.textContent = '模组 RX';
+		hr.textContent = 'Модем: RX';
 		svg.appendChild(hr);
 
 		// 4 个天线位，未激活的灰显 (真实反映参与复用的流数)
@@ -385,7 +385,7 @@ var Mt5700 = (function () {
 		var img = E('img', {
 			'class': 'mt-mascot-img',
 			'src': '/luci-static/resources/fm350/mascot.png?v=' + MT5700_CSS_VERSION,
-			'alt': '可可的看板娘'
+			'alt': 'Талисман Коко'
 		});
 		avatar.appendChild(img);
 		wrap.appendChild(avatar);
@@ -412,9 +412,9 @@ var Mt5700 = (function () {
 	};
 
 	var CELLULAR_LABELS = {
-		none: '无信号', weak: '弱信号', medium: '中等信号', strong: '强信号', full: '信号满格',
-		searching: '正在搜索网络', connecting: '正在连接网络',
-		disconnected: '网络已断开', error: '网络连接错误'
+		none: 'Нет сигнала', weak: 'Слабый сигнал', medium: 'Средний сигнал', strong: 'Сильный сигнал', full: 'Отличный сигнал',
+		searching: 'Поиск сети', connecting: 'Подключение к сети',
+		disconnected: 'Сеть отключена', error: 'Ошибка подключения к сети'
 	};
 
 
@@ -483,7 +483,7 @@ var Mt5700 = (function () {
 
 		var badge = E('div', { 'class': 'mt5700-hero-badge' }, [
 			E('span', { 'class': 'mt5700-hero-badge-dot' }),
-			E('span', {}, badgeText || 'MT5700 5G 模组')
+			E('span', {}, badgeText || 'Модем 5G MT5700')
 		]);
 		content.appendChild(badge);
 
@@ -540,7 +540,7 @@ var Mt5700 = (function () {
 		'ms', 'us', 'ns', 's',
 		'℃', '°C', '%',
 		'MB', 'GB', 'KB', 'TB', 'B',
-		'次', '个', '台'
+		'раз', 'шт.', 'шт.'
 	];
 
 	api.metricValue = function (el, value) {
@@ -589,10 +589,10 @@ var Mt5700 = (function () {
 	 *   WCDMA 3G：个位数到十余 Mbps
 	 */
 	var RAT_CAP = {
-		'NR': { level: 'exc', label: '5G', note: '5G 制式，单载波带宽上限最高' },
-		'LTE': { level: 'good', label: '4G', note: '4G 制式，理论峰值明显低于 5G' },
-		'WCDMA': { level: 'poor', label: '3G', note: '3G 制式，仅够轻量上网' },
-		'GSM': { level: 'bad', label: '2G', note: '2G 制式，无法承载数据业务' }
+		'NR': { level: 'exc', label: '5G', note: 'Режим 5G, наибольшая ширина канала несущей' },
+		'LTE': { level: 'good', label: '4G', note: 'Режим 4G, теоретический пик заметно ниже 5G' },
+		'WCDMA': { level: 'poor', label: '3G', note: 'Режим 3G, хватает только для лёгкого интернет-доступа' },
+		'GSM': { level: 'bad', label: '2G', note: 'Режим 2G, передача данных невозможна' }
 	};
 
 	/* 制式名归一：^HFREQINFO 返回 6/7，^MONSC 返回 LTE/NR，页面 state 可能给任意形式 */
@@ -648,10 +648,10 @@ var Mt5700 = (function () {
 		var box = E('div', { 'class': 'mt5700-modal' });
 		var text = E('div', { 'class': 'mt5700-modal-body' }, message);
 		var actions = E('div', { 'class': 'mt5700-modal-footer' });
-		var cancel = api.ghostButton('取消', function () {
+		var cancel = api.ghostButton('Отмена', function () {
 			if (mask.parentNode) mask.parentNode.removeChild(mask);
 		});
-		var ok = api.primaryButton(okText || '确定', function () {
+		var ok = api.primaryButton(okText || 'ОК', function () {
 			if (mask.parentNode) mask.parentNode.removeChild(mask);
 			if (onOk) onOk();
 		});
@@ -709,7 +709,7 @@ var Mt5700 = (function () {
 		svg.appendChild(svgEl('circle', { cx: '25', cy: '5', r: '3.5', fill: '#f472b6' }));
 		sp.appendChild(svg);
 		el.appendChild(sp);
-		el.appendChild(E('div', { 'class': 'mt5700-loading-text' }, text || '正在全力加载中喵~ ♡'));
+		el.appendChild(E('div', { 'class': 'mt5700-loading-text' }, text || 'Загружаем изо всех сил, мяу~ ♡'));
 		return el;
 	};
 
@@ -732,7 +732,7 @@ var Mt5700 = (function () {
 		/* 空态：纯文本提示（原 MT5700 版本在此渲染随机落位的角色插画 SVG，
 		 * 移植时按需求去掉 —— 占位大、体积大，且与 FM350 的页面风格无关）。 */
 		return E('div', { 'class': 'mt5700-empty' },
-			E('div', { 'class': 'mt5700-empty-text' }, text || '暂无数据'));
+			E('div', { 'class': 'mt5700-empty-text' }, text || 'Нет данных'));
 	};
 
 	/* ================= 表格 ================= */
@@ -774,7 +774,7 @@ var Mt5700 = (function () {
 		var tbody = E('tbody');
 		if (!rows || !rows.length) {
 			var tr0 = E('tr');
-			tr0.appendChild(E('td', { colspan: headers.length, 'class': 'mt5700-empty' }, '暂无数据'));
+			tr0.appendChild(E('td', { colspan: headers.length, 'class': 'mt5700-empty' }, 'Нет данных'));
 			tbody.appendChild(tr0);
 		} else {
 			rows.forEach(function (row) {
@@ -964,8 +964,8 @@ var Mt5700 = (function () {
 		var bar = E('div', { 'class': 'mt5700-applybar mt5700-applybar-hidden' });
 		var text = E('span', { 'class': 'mt5700-applybar-text' });
 		var actions = E('div', { 'class': 'mt5700-applybar-actions' });
-		var revertBtn = api.ghostButton('撤销更改', doRevert);
-		var applyBtn = api.primaryButton('保存并应用', doApply);
+		var revertBtn = api.ghostButton('Отменить изменения', doRevert);
+		var applyBtn = api.primaryButton('Сохранить и применить', doApply);
 		actions.appendChild(revertBtn);
 		actions.appendChild(applyBtn);
 		bar.appendChild(text);
@@ -973,7 +973,7 @@ var Mt5700 = (function () {
 
 		function refresh() {
 			if (items.length) {
-				text.textContent = '有 ' + items.length + ' 项未保存的更改';
+				text.textContent = 'Несохранённых изменений: ' + items.length;
 				bar.classList.remove('mt5700-applybar-hidden');
 			} else {
 				bar.classList.add('mt5700-applybar-hidden');
@@ -985,16 +985,16 @@ var Mt5700 = (function () {
 			var queue = items.slice();
 			applyBtn.disabled = true;
 			revertBtn.disabled = true;
-			text.textContent = '正在应用更改（' + queue.length + ' 项）…';
+			text.textContent = 'Применение изменений (' + queue.length + ')…';
 			var chain = Promise.resolve();
 			queue.forEach(function (it) {
 				chain = chain.then(function () { return it.run(); });
 			});
 			return chain.then(function () {
 				items = [];
-				api.success('更改已应用');
+				api.success('Изменения применены');
 			}).catch(function (err) {
-				api.error((err && err.message) || '应用更改失败');
+				api.error((err && err.message) || 'Не удалось применить изменения');
 			}).then(function () {
 				applyBtn.disabled = false;
 				revertBtn.disabled = false;
@@ -1005,11 +1005,11 @@ var Mt5700 = (function () {
 		}
 
 		function doRevert() {
-			api.confirm('确定放弃全部未保存的更改？', function () {
+			api.confirm('Отказаться от всех несохранённых изменений?', function () {
 				items = [];
 				refresh();
 				if (options.onChanged) options.onChanged();
-			}, '放弃更改');
+			}, 'Отменить изменения');
 		}
 
 		return {

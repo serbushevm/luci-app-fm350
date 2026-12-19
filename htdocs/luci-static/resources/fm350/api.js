@@ -153,8 +153,8 @@ function enhanceHint(desc) {
 	btn.type = 'button';
 	btn.className = 'fm350-hint-toggle';
 	btn.setAttribute('aria-expanded', 'false');
-	btn.setAttribute('aria-label', _('展开提示'));
-	btn.title = _('展开提示');
+	btn.setAttribute('aria-label', _('Показать подсказку'));
+	btn.title = _('Показать подсказку');
 	btn.innerHTML = '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5.5"></path><circle cx="12" cy="7.6" r=".7" fill="currentColor" stroke="none"></circle></svg>';
 	wrap.appendChild(btn);
 
@@ -178,8 +178,8 @@ function enhanceHint(desc) {
 		if (!userExpanded) wrap.classList.add('is-collapsed');
 		else wrap.classList.remove('is-collapsed');
 		btn.setAttribute('aria-expanded', userExpanded ? 'true' : 'false');
-		btn.setAttribute('aria-label', userExpanded ? _('收起提示') : _('展开提示'));
-		btn.title = userExpanded ? _('收起提示') : _('展开提示');
+		btn.setAttribute('aria-label', userExpanded ? _('Свернуть подсказку') : _('Показать подсказку'));
+		btn.title = userExpanded ? _('Свернуть подсказку') : _('Показать подсказку');
 	}
 
 	function schedule() {
@@ -241,29 +241,29 @@ function decl(object, method, params) {
  * 响应形态分别给出准确、低噪音的诊断。 */
 function parseRaw(res) {
 	if (res == null)
-		return { ok: false, error: _('后端无响应') };
+		return { ok: false, error: _('Бэкенд не отвечает') };
 
 	/* ubus 层错误数组 [code, message]：rpcd 校验入参失败或方法异常 */
 	if (Array.isArray(res)) {
 		var code = res[0], msg = res[1];
-		return { ok: false, error: _('后端调用失败') + ' (' + code + ')' + (msg ? '：' + msg : ''),
+		return { ok: false, error: _('Ошибка вызова бэкенда') + ' (' + code + ')' + (msg ? ': ' + msg : ''),
 			cause: 'ubus-error' };
 	}
 
 	if (typeof res.raw === 'string') {
 		if (!res.raw.trim())
-			return { ok: false, error: _('后端暂未就绪（无数据返回）'), cause: 'empty' };
+			return { ok: false, error: _('Бэкенд ещё не готов (нет данных)'), cause: 'empty' };
 		try {
 			var parsed = JSON.parse(res.raw);
 			/* 后端业务 JSON 一定带 ok；若解析出对象却没有 ok，也没有任何
 			   已知业务字段，视为异常响应，而不是当成成功空值展示。 */
 			if (parsed && typeof parsed === 'object' && parsed.ok === undefined
 			    && parsed.status === undefined && parsed.result === undefined) {
-				return { ok: false, error: _('后端返回数据格式异常，请刷新重试'), cause: 'bad-shape' };
+				return { ok: false, error: _('Бэкенд вернул данные в неожиданном формате; обновите страницу и повторите попытку'), cause: 'bad-shape' };
 			}
 			return parsed;
 		} catch (e) {
-			return { ok: false, error: _('后端输出解析失败'), raw: res.raw, cause: 'bad-json' };
+			return { ok: false, error: _('Не удалось разобрать ответ бэкенда'), raw: res.raw, cause: 'bad-json' };
 		}
 	}
 
@@ -276,7 +276,7 @@ function parseRaw(res) {
 	if (res.ok === undefined) {
 		if (res.error)
 			return { ok: false, error: '' + res.error, cause: res.cause || 'backend' };
-		return { ok: false, error: _('后端暂未就绪，请稍后重试'), cause: 'no-envelope' };
+		return { ok: false, error: _('Бэкенд ещё не готов, повторите попытку позже'), cause: 'no-envelope' };
 	}
 	return res;
 }
@@ -286,9 +286,9 @@ function extract(key) {
 	return function(res) {
 		var r = parseRaw(res);
 		if (r == null)
-			return { ok: false, error: _('后端无响应') };
+			return { ok: false, error: _('Бэкенд не отвечает') };
 		if (r.ok === false)
-			return { ok: false, error: r.error || _('调用失败'), cause: r.cause };
+			return { ok: false, error: r.error || _('Ошибка вызова'), cause: r.cause };
 		if (key && r[key] != null)
 			return { ok: true, value: r[key] };
 		if (r.result != null)
@@ -303,7 +303,7 @@ function wrap(object, method, params, key, ms) {
 	return function() {
 		var args = arguments;
 		return timeout(fn.apply(null, args).then(ex, function(e) {
-			return { ok: false, error: '' + ((e && e.message) || e || _('调用失败')) };
+			return { ok: false, error: '' + ((e && e.message) || e || _('Ошибка вызова')) };
 		}), ms);
 	};
 }
@@ -322,7 +322,7 @@ function timeout(p, ms) {
 	var timer = null;
 	var guard = new Promise(function(res) {
 		timer = setTimeout(function() {
-			res({ ok: false, error: _('后端调用超时，请稍后重试') + ' (' + Math.round(t / 1000) + 's)' });
+			res({ ok: false, error: _('Тайм-аут вызова бэкенда, повторите попытку позже') + ' (' + Math.round(t / 1000) + 's)' });
 		}, t);
 	});
 	return Promise.race([ p, guard ]).then(function(r) {
@@ -390,7 +390,7 @@ return baseclass.extend({
 		var deadline = Date.now() + 90000;
 		function poll(id) {
 			if (Date.now() > deadline)
-				return Promise.resolve({ ok: false, error: _('拨号超时，请稍后刷新链路状态') });
+				return Promise.resolve({ ok: false, error: _('Тайм-аут подключения; через некоторое время обновите состояние соединения') });
 			return new Promise(function(resolve) {
 				setTimeout(resolve, 500);
 			}).then(function() {
@@ -398,32 +398,32 @@ return baseclass.extend({
 			}).then(function(res) {
 				var r = parseRaw(res);
 				if (r == null)
-					return { ok: false, error: _('后端无响应') };
+					return { ok: false, error: _('Бэкенд не отвечает') };
 				if (r.ok === false)
-					return { ok: false, error: r.error || _('调用失败') };
+					return { ok: false, error: r.error || _('Ошибка вызова') };
 				var t = r.task || r.result;
 				if (!t || typeof t !== 'object')
-					return { ok: false, error: _('任务状态缺失') };
+					return { ok: false, error: _('Отсутствует состояние задачи') };
 				var st = t.state;
 				if (st === 'completed')
-					return { ok: true, value: t.result != null ? t.result : _('拨号完成') };
+					return { ok: true, value: t.result != null ? t.result : _('Подключение выполнено') };
 				if (st === 'failed' || st === 'cancelled' || st === 'timeout')
-					return { ok: false, error: t.error || _('拨号失败') };
+					return { ok: false, error: t.error || _('Ошибка подключения') };
 				return poll(id);
 			});
 		}
 		return timeout(submit('dial', apn || '', '').then(function(res) {
 			var r = parseRaw(res);
 			if (r == null)
-				return { ok: false, error: _('后端无响应') };
+				return { ok: false, error: _('Бэкенд не отвечает') };
 			if (r.ok === false)
-				return { ok: false, error: r.error || _('调用失败') };
+				return { ok: false, error: r.error || _('Ошибка вызова') };
 			var id = r.task;
 			if (!id)
-				return { ok: false, error: _('后端未返回任务编号') };
+				return { ok: false, error: _('Бэкенд не вернул идентификатор задачи') };
 			return poll(id);
 		}, function(e) {
-			return { ok: false, error: '' + ((e && e.message) || e || _('调用失败')) };
+			return { ok: false, error: '' + ((e && e.message) || e || _('Ошибка вызова')) };
 		}), 95000);
 	},
 	hangup: wrap(OBJ, 'hangup', [], 'result', 95000),
@@ -475,8 +475,8 @@ return baseclass.extend({
 	/* 统一的成功/失败提示 */
 	notify: function(res, okMsg) {
 		if (res && res.ok)
-			ui.addNotification(null, E('p', okMsg || _('操作完成')), 'success');
+			ui.addNotification(null, E('p', okMsg || _('Готово')), 'success');
 		else
-			ui.addNotification(null, E('p', _('操作失败：') + ((res && res.error) || _('未知错误'))), 'danger');
+			ui.addNotification(null, E('p', _('Ошибка: ') + ((res && res.error) || _('неизвестная ошибка'))), 'danger');
 	}
 });

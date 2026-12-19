@@ -15,7 +15,7 @@ start_service() {
 	local enabled
 	config_get_bool enabled main enabled 1
 	[ "$enabled" = "1" ] || {
-		logger -t fm350d "服务已在配置中禁用"
+		logger -t fm350d "Служба отключена в настройках"
 		return 0
 	}
 

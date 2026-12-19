@@ -341,7 +341,7 @@ pub fn invalidate_cache() {
 pub fn save(patch: &serde_json::Value) -> Result<(), String> {
     let obj = patch
         .as_object()
-        .ok_or_else(|| "配置体必须为 JSON 对象".to_string())?;
+        .ok_or_else(|| "Тело конфигурации должно быть JSON-объектом".to_string())?;
 
     // 先整体校验再落盘：若边写边校验，后面的字段非法时前面的 `uci set`
     // 已经进入 delta 目录，可能被下一次无关的 commit 顺带生效，留下半套配置。
@@ -387,7 +387,7 @@ pub fn save(patch: &serde_json::Value) -> Result<(), String> {
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     let stderr = String::from_utf8_lossy(&out.stderr);
     if !out.status.success() || !stderr.trim().is_empty() {
-        return Err(format!("uci batch 失败: {}", stderr.trim()));
+        return Err(format!("Сбой uci batch: {}", stderr.trim()));
     }
     invalidate_cache();
     Ok(())
@@ -450,7 +450,7 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
         "v6_refresh_interval",
     ];
     if !KNOWN_KEYS.contains(&key) {
-        return Err(format!("未知配置项: {}", key));
+        return Err(format!("Неизвестный параметр конфигурации: {}", key));
     }
     match key {
         // AT 端口两种合法形态：
@@ -463,7 +463,7 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
         //      被反复的重试探测拖死 LuCI（2026-11 实验固件复现）。
         //      仍拒绝 "ttyUSB1" 这类裸相对名：open() 会在 cwd 下静默失败。
         "at_port" if !val.starts_with('/') && !val.starts_with("usb-") => Err(format!(
-            "AT 端口必须是绝对路径（如 /dev/ttyUSB1）或 usb- 拓扑稳定标识，当前为『{}』",
+            "AT-порт должен быть абсолютным путём (например, /dev/ttyUSB1) или стабильным идентификатором usb-топологии; текущее значение: «{}»",
             val
         )),
         // SSH 转发端口：必须为 1-65535 的合法端口号。
@@ -471,7 +471,7 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
             if val.parse::<u16>().map(|n| n == 0).unwrap_or(true) =>
         {
             Err(format!(
-                "{} 必须为 1-65535 的端口号，当前为『{}』",
+                "{} должен быть номером порта 1–65535; текущее значение: «{}»",
                 key, val
             ))
         }
@@ -480,39 +480,39 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
         "dns4_primary" | "dns4_secondary"
             if !val.is_empty() && !crate::addr::is_valid_ipv4(val) =>
         {
-            Err(format!("{} 不是合法的 DNS 地址：『{}』", key, val))
+            Err(format!("{} не является допустимым DNS-адресом: «{}»", key, val))
         }
         "dns6_primary" | "dns6_secondary"
             if !val.is_empty() && crate::addr::normalize_ipv6(val).is_none() =>
         {
-            Err(format!("{} 不是合法的 DNS 地址：『{}』", key, val))
+            Err(format!("{} не является допустимым DNS-адресом: «{}»", key, val))
         }
         // UCI 段名 / 网卡名：1-15 字节，仅字母数字与 `_-.`，且不得以 `-`
         // 开头（避免被 `ping -I` 之类当成选项）。
         "iface" if !is_valid_iface_name(val) => Err(format!(
-            "接口名『{}』非法：只允许 1-15 位字母、数字、`_`、`-`、`.`，且不能以 `-` 开头",
+            "Недопустимое имя интерфейса «{}»: допускаются 1–15 букв, цифр и символов `_`, `-`, `.`, и имя не может начинаться с `-`",
             val
         )),
         "iface_v6" if !val.is_empty() && !is_valid_iface_name(val) => Err(format!(
-            "IPv6 接口名『{}』非法：只允许 1-15 位字母、数字、`_`、`-`、`.`，且不能以 `-` 开头",
+            "Недопустимое имя интерфейса IPv6 «{}»: допускаются 1–15 букв, цифр и символов `_`, `-`, `.`, и имя не может начинаться с `-`",
             val
         )),
         // 空串与 auto 同义（自动探测）。
         "data_dev" if !val.is_empty() && val != "auto" && !is_valid_iface_name(val) => Err(
-            format!("数据网卡名『{}』非法（应为 auto 或合法网卡名）", val),
+            format!("Недопустимое имя сетевого интерфейса данных «{}» (должно быть auto или корректное имя интерфейса)", val),
         ),
         "gateway" if !val.is_empty() && !crate::addr::is_valid_ipv4(val) => Err(format!(
-            "网关『{}』不是合法的 IPv4 地址（留空表示自动）",
+            "Шлюз «{}» не является допустимым IPv4-адресом (пустое значение = автоматически)",
             val
         )),
         "netmask" if !val.is_empty() && !crate::addr::is_valid_netmask4(val) => Err(format!(
-            "子网掩码『{}』非法：必须是连续的 IPv4 掩码（如 255.255.255.0）",
+            "Недопустимая маска подсети «{}»: должна быть непрерывной IPv4-маской (например, 255.255.255.0)",
             val
         )),
         // 以下字段同样会进入 AT 指令（引号内插值），必须拒绝引号、反斜杠、
         // 换行等能闭合字符串的字符，否则 `"` + CRLF 就能追加任意 AT 指令。
         "apn" if !val.is_empty() && !is_valid_apn(val) => Err(format!(
-            "APN『{}』非法：只允许 1-100 位字母、数字、`.`、`-`、`_`",
+            "Недопустимый APN «{}»: допускаются 1–100 букв, цифр и символов `.`, `-`, `_`",
             val
         )),
         "pdp_type"
@@ -522,19 +522,19 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
             ) =>
         {
             Err(format!(
-                "PDP 类型『{}』非法：可选 IP / IPV4 / IPV6 / IPV4V6 / PPP / NONIP",
+                "Недопустимый тип PDP «{}»: допустимо IP / IPV4 / IPV6 / IPV4V6 / PPP / NONIP",
                 val
             ))
         }
         "username" if !is_safe_at_quoted(val, 64) => Err(format!(
-            "用户名『{}』非法：最多 64 个可打印 ASCII 字符，且不能含双引号或反斜杠",
+            "Недопустимое имя пользователя «{}»: не более 64 печатных ASCII-символов, без двойных кавычек и обратных слэшей",
             val
         )),
         "password" if !is_safe_at_quoted(val, 128) => {
-            Err("密码非法：最多 128 个可打印 ASCII 字符，且不能含双引号或反斜杠".to_string())
+            Err("Недопустимый пароль: не более 128 печатных ASCII-символов, без двойных кавычек и обратных слэшей".to_string())
         }
         "auth" if !matches!(val, "none" | "pap" | "chap" | "both") => Err(format!(
-            "鉴权方式『{}』非法：可选 none / pap / chap / both",
+            "Недопустимый способ аутентификации «{}»: допустимо none / pap / chap / both",
             val
         )),
         // PDP 上下文 ID（3GPP TS 27.007）：范围 1-16。cid 会被拼进
@@ -547,17 +547,17 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
                 .map(|n| !(1..=16).contains(&n))
                 .unwrap_or(true) =>
         {
-            Err(format!("cid『{}』非法：必须是 1-16 的整数", val))
+            Err(format!("Недопустимый cid «{}»: должен быть целым числом от 1 до 16", val))
         }
         "gateway_mode" if !matches!(val, "auto" | "static" | "off") => {
-            Err(format!("网关模式『{}』非法：可选 auto / static / off", val))
+            Err(format!("Недопустимый режим шлюза «{}»: допустимо auto / static / off", val))
         }
         "v6_mode" if !matches!(val, "dhcpv6" | "ra" | "static" | "off") => Err(format!(
-            "IPv6 模式『{}』非法：可选 dhcpv6 / ra / static / off",
+            "Недопустимый режим IPv6 «{}»: допустимо dhcpv6 / ra / static / off",
             val
         )),
         "unbound_policy" if !matches!(val, "auto" | "assisted" | "legacy") => Err(format!(
-            "未绑定自愈策略『{}』非法：可选 auto / assisted / legacy",
+            "Недопустимая стратегия самовосстановления при непривязанном RNDIS «{}»: допустимо auto / assisted / legacy",
             val
         )),
         "unbound_fallback_secs"
@@ -567,12 +567,12 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
                 .unwrap_or(true) =>
         {
             Err(format!(
-                "回落等待秒数『{}』非法：必须是 30-3600 的整数",
+                "Недопустимое время ожидания отката «{}»: должно быть целым числом от 30 до 3600",
                 val
             ))
         }
         "ntp_servers" => {
-            crate::nettime::validate_servers(val).map_err(|e| format!("NTP 服务器配置非法：{}", e))
+            crate::nettime::validate_servers(val).map_err(|e| format!("Недопустимая настройка NTP-серверов: {}", e))
         }
         "ntp_sync_interval"
             if val
@@ -584,7 +584,7 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
                 .unwrap_or(true) =>
         {
             Err(format!(
-                "NTP 同步周期『{}』非法：必须是 {}-{} 的整数秒",
+                "Недопустимый интервал синхронизации NTP «{}»: должно быть целым числом секунд от {} до {}",
                 val,
                 crate::nettime::MIN_SYNC_INTERVAL,
                 crate::nettime::MAX_SYNC_INTERVAL

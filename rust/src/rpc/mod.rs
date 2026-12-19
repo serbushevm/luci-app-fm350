@@ -132,7 +132,11 @@ pub async fn serve(
             Ok(p) => p,
             Err(_) => {
                 let mut s = stream;
-                let line = resp_err(&Value::Null, code::BUSY, "RPC 连接数已达上限，请稍后重试");
+                let line = resp_err(
+                    &Value::Null,
+                    code::BUSY,
+                    "Достигнут предел числа подключений RPC; повторите попытку позже",
+                );
                 let _ = s.write_all(format!("{}\n", line).as_bytes()).await;
                 continue;
             }
@@ -157,7 +161,11 @@ async fn handle_conn(stream: TcpStream, at: Arc<AtHandle>, cache: Arc<StateCache
     )
     .await;
     let resp = match read_res {
-        Err(_) => resp_err(&Value::Null, code::PARSE, "读取请求超时（连接空闲过久）"),
+        Err(_) => resp_err(
+            &Value::Null,
+            code::PARSE,
+            "Тайм-аут чтения запроса (соединение слишком долго бездействовало)",
+        ),
         Ok(Err(ReadError::TooLong)) => {
             // 超长直接断开：不读剩余字节，避免被恶意大输入拖住。
             crate::log::warnf(format_args!("RPC 请求行超长（>{} 字节），断开", MAX_LINE));
@@ -166,7 +174,11 @@ async fn handle_conn(stream: TcpStream, at: Arc<AtHandle>, cache: Arc<StateCache
                 writer.write_all(
                     format!(
                         "{}\n",
-                        resp_err(&Value::Null, code::TOO_LARGE, "请求行超过长度上限")
+                        resp_err(
+                            &Value::Null,
+                            code::TOO_LARGE,
+                            "Строка запроса превышает предельную длину"
+                        )
                     )
                     .as_bytes(),
                 ),
@@ -188,14 +200,19 @@ async fn handle_conn(stream: TcpStream, at: Arc<AtHandle>, cache: Arc<StateCache
                 Err(e) => resp_err(
                     &Value::Null,
                     code::PARSE,
-                    &format!("无效的 RPC 请求: {}", e),
+                    &format!("Недопустимый RPC-запрос: {}", e),
                 ),
             }
         }
     };
 
     let mut payload = serde_json::to_vec(&resp).unwrap_or_else(|_| {
-        serde_json::to_vec(&resp_err(&Value::Null, code::PARSE, "响应序列化失败")).unwrap()
+        serde_json::to_vec(&resp_err(
+            &Value::Null,
+            code::PARSE,
+            "Не удалось сериализовать ответ",
+        ))
+        .unwrap()
     });
     payload.push(b'\n');
     let _ = tokio::time::timeout(WRITE_TIMEOUT, writer.write_all(&payload)).await;
@@ -283,7 +300,7 @@ async fn handle(req: RpcRequest, at: Arc<AtHandle>, cache: Arc<StateCache>) -> V
             &req.id,
             code::DEADLINE,
             &format!(
-                "请求处理超过 {} 秒（串口忙或模组无应答），已放弃本次响应；稍后重试",
+                "Обработка запроса превысила {} с (порт занят или модем не отвечает); ответ на этот запрос отправлен не будет — повторите попытку позже",
                 budget.as_secs()
             ),
         ),

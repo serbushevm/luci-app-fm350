@@ -502,11 +502,11 @@ fn is_valid_host(host: &str) -> bool {
 fn split_server(raw: &str) -> Result<(String, u16), String> {
     let s = raw.trim();
     if s.is_empty() {
-        return Err("服务器地址为空".into());
+        return Err("Адрес сервера пуст".into());
     }
     let (host, port) = if let Some(rest) = s.strip_prefix('[') {
         let Some((h, tail)) = rest.split_once(']') else {
-            return Err(format!("IPv6 地址缺少 ']': {}", s));
+            return Err(format!("В IPv6-адресе не хватает ']': {}", s));
         };
         let port = if tail.is_empty() {
             NTP_PORT
@@ -514,9 +514,9 @@ fn split_server(raw: &str) -> Result<(String, u16), String> {
             p.parse::<u16>()
                 .ok()
                 .filter(|n| *n > 0)
-                .ok_or_else(|| format!("端口非法: {}", s))?
+                .ok_or_else(|| format!("Недопустимый порт: {}", s))?
         } else {
-            return Err(format!("服务器地址格式非法: {}", s));
+            return Err(format!("Недопустимый формат адреса сервера: {}", s));
         };
         (h.to_string(), port)
     } else if s.parse::<std::net::Ipv6Addr>().is_ok() {
@@ -526,13 +526,13 @@ fn split_server(raw: &str) -> Result<(String, u16), String> {
             .parse::<u16>()
             .ok()
             .filter(|n| *n > 0)
-            .ok_or_else(|| format!("端口非法: {}", s))?;
+            .ok_or_else(|| format!("Недопустимый порт: {}", s))?;
         (h.to_string(), port)
     } else {
         (s.to_string(), NTP_PORT)
     };
     if !is_valid_host(&host) {
-        return Err(format!("服务器地址非法: {}", raw.trim()));
+        return Err(format!("Недопустимый адрес сервера: {}", raw.trim()));
     }
     Ok((host, port))
 }
@@ -541,10 +541,10 @@ fn split_server(raw: &str) -> Result<(String, u16), String> {
 pub fn validate_servers(raw: &str) -> Result<(), String> {
     let list = parse_servers(raw);
     if list.is_empty() {
-        return Err("NTP 服务器列表不能为空".into());
+        return Err("Список NTP-серверов не может быть пустым".into());
     }
     if list.len() > MAX_SERVERS {
-        return Err(format!("NTP 服务器最多 {} 个", MAX_SERVERS));
+        return Err(format!("Не более {} NTP-серверов", MAX_SERVERS));
     }
     for s in &list {
         split_server(s)?;
@@ -594,49 +594,55 @@ fn encode_request(t1_ntp: f64) -> [u8; 48] {
 /// 解析服务器响应并按 T1/T2/T3/T4 计算偏差与时延。
 fn parse_response(req: &[u8; 48], resp: &[u8], t4_ntp: f64) -> Result<Sample, String> {
     if resp.len() < 48 {
-        return Err(format!("NTP 响应过短（{} 字节）", resp.len()));
+        return Err(format!("Слишком короткий ответ NTP ({} байт)", resp.len()));
     }
     let li = resp[0] >> 6;
     let vn = (resp[0] >> 3) & 0x07;
     let mode = resp[0] & 0x07;
     if !(3..=4).contains(&vn) {
-        return Err(format!("不支持的 NTP 版本: {}", vn));
+        return Err(format!("Неподдерживаемая версия NTP: {}", vn));
     }
     if mode != 4 {
-        return Err(format!("非 NTP 服务器响应（mode={}）", mode));
+        return Err(format!("Ответ не от NTP-сервера (mode={})", mode));
     }
     if li == 3 {
-        return Err("NTP 服务器未同步（LI=3）".into());
+        return Err("NTP-сервер не синхронизирован (LI=3)".into());
     }
     let stratum = resp[1];
     if stratum == 0 {
         let kiss = String::from_utf8_lossy(&resp[12..16]).trim().to_string();
         return Err(if kiss.is_empty() {
-            "NTP 服务器拒绝服务（stratum=0）".into()
+            "NTP-сервер отказывает в обслуживании (stratum=0)".into()
         } else {
-            format!("NTP 服务器拒绝服务（KoD: {}）", kiss)
+            format!("NTP-сервер отказывает в обслуживании (KoD: {})", kiss)
         });
     }
     if stratum > 15 {
-        return Err(format!("NTP 服务器层级非法: {}", stratum));
+        return Err(format!("Недопустимый стратум NTP-сервера: {}", stratum));
     }
     // originate timestamp 必须回显请求的 transmit timestamp。
     if resp[24..32] != req[40..48] {
-        return Err("NTP 响应 originate 字段与请求不匹配".into());
+        return Err("Поле originate в ответе NTP не совпадает с запросом".into());
     }
-    let t1 = read_ntp_ts(&req[40..48]).ok_or_else(|| "请求时间戳无效".to_string())?;
-    let t2 = read_ntp_ts(&resp[32..40]).ok_or_else(|| "服务器接收时间戳无效".to_string())?;
-    let t3 = read_ntp_ts(&resp[40..48]).ok_or_else(|| "服务器发送时间戳无效".to_string())?;
+    let t1 = read_ntp_ts(&req[40..48])
+        .ok_or_else(|| "Недопустимая метка времени запроса".to_string())?;
+    let t2 = read_ntp_ts(&resp[32..40])
+        .ok_or_else(|| "Недопустимая метка времени приёма сервером".to_string())?;
+    let t3 = read_ntp_ts(&resp[40..48])
+        .ok_or_else(|| "Недопустимая метка времени отправки сервером".to_string())?;
     if !t4_ntp.is_finite() {
-        return Err("本机接收时间戳无效".into());
+        return Err("Недопустимая локальная метка времени приёма".into());
     }
     let delay = (t4_ntp - t1) - (t3 - t2);
     if delay < -1.0 || !delay.is_finite() {
-        return Err(format!("NTP 往返时延异常: {:.3}s", delay));
+        return Err(format!(
+            "Аномальное время прохождения NTP туда-обратно: {:.3}s",
+            delay
+        ));
     }
     let offset = ((t2 - t1) + (t3 - t4_ntp)) / 2.0;
     if !offset.is_finite() || offset.abs() > MAX_OFFSET_SECS {
-        return Err(format!("NTP 时间偏差异常: {:.3}s", offset));
+        return Err(format!("Аномальное смещение времени NTP: {:.3}s", offset));
     }
     Ok(Sample {
         offset_ms: offset * 1000.0,
@@ -653,19 +659,19 @@ async fn query_addr(addr: SocketAddr, timeout: Duration) -> Result<Sample, Strin
     };
     let sock = UdpSocket::bind(bind)
         .await
-        .map_err(|e| format!("创建 UDP 套接字失败: {}", e))?;
+        .map_err(|e| format!("Не удалось создать UDP-сокет: {}", e))?;
     sock.connect(addr)
         .await
-        .map_err(|e| format!("连接 NTP 服务器失败: {}", e))?;
+        .map_err(|e| format!("Не удалось подключиться к NTP-серверу: {}", e))?;
     let req = encode_request(device_now_ntp());
     sock.send(&req)
         .await
-        .map_err(|e| format!("发送 NTP 请求失败: {}", e))?;
+        .map_err(|e| format!("Не удалось отправить NTP-запрос: {}", e))?;
     let mut buf = [0u8; 68];
     let n = tokio::time::timeout(timeout, sock.recv(&mut buf))
         .await
-        .map_err(|_| format!("NTP 响应超时（{} ms）", timeout.as_millis()))?
-        .map_err(|e| format!("接收 NTP 响应失败: {}", e))?;
+        .map_err(|_| format!("Тайм-аут ответа NTP ({} мс)", timeout.as_millis()))?
+        .map_err(|e| format!("Не удалось получить ответ NTP: {}", e))?;
     let t4 = device_now_ntp();
     parse_response(&req, &buf[..n], t4)
 }
@@ -676,18 +682,18 @@ pub async fn query_server(server: &str, timeout: Duration) -> Result<Sample, Str
     let addrs: Vec<SocketAddr> =
         tokio::time::timeout(timeout, tokio::net::lookup_host((host.as_str(), port)))
             .await
-            .map_err(|_| format!("解析 {} 超时", host))?
-            .map_err(|e| format!("解析 {} 失败: {}", host, e))?
+            .map_err(|_| format!("Тайм-аут разрешения {}", host))?
+            .map_err(|e| format!("Не удалось разрешить {}: {}", host, e))?
             .collect();
     if addrs.is_empty() {
-        return Err(format!("解析 {} 无可用地址", host));
+        return Err(format!("Для {} нет доступных адресов", host));
     }
     let mut last_err = String::new();
     for addr in addrs {
         match tokio::time::timeout(timeout, query_addr(addr, timeout)).await {
             Ok(Ok(sample)) => return Ok(sample),
             Ok(Err(e)) => last_err = e,
-            Err(_) => last_err = format!("NTP 查询超时（{} ms）", timeout.as_millis()),
+            Err(_) => last_err = format!("Тайм-аут запроса NTP ({} мс)", timeout.as_millis()),
         }
     }
     Err(last_err)
@@ -736,9 +742,9 @@ pub async fn sync_from_servers(servers: &[String], timeout: Duration) -> Result<
         }
     }
     let msg = if errs.is_empty() {
-        "未配置 NTP 服务器".to_string()
+        "NTP-серверы не настроены".to_string()
     } else {
-        errs.join("；")
+        errs.join("; ")
     };
     mark_error(msg.clone());
     Err(msg)
@@ -781,7 +787,7 @@ pub async fn run_sync_loop(shutdown: watch::Receiver<bool>) {
             let servers = parse_servers(&cfg.ntp_servers);
             if servers.is_empty() {
                 mark_attempt();
-                mark_error("NTP 服务器列表为空".into());
+                mark_error("Список NTP-серверов пуст".into());
             } else {
                 let _ = sync_from_servers(&servers, QUERY_TIMEOUT).await;
             }

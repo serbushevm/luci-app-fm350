@@ -6,7 +6,7 @@
 #      不依赖 feeds/luci/luci.mk —— 因此在没有 LuCI feed 的 SDK 中同样可以构建。
 #   2. 菜单通过 /usr/share/luci/menu.d/*.json 注册（LuCI 22+ 后的标准方式），
 #      不使用 Lua 控制器，也不使用编译后的 .ut 模板。
-#   3. 界面文案直接使用简体中文，不依赖 .lmo 翻译文件。
+#   3. 界面文案直接使用俄语（rus，由简体中文整体翻译），不依赖 .lmo 翻译文件。
 #
 #   全新插件：独立使用 /etc/config/fm350 配置，后端二进制为 /usr/sbin/fm350d。
 #
@@ -19,7 +19,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-fm350
 PKG_VERSION:=1.2.0
-PKG_RELEASE:=35
+PKG_RELEASE:=36
 PKG_LICENSE:=GPL-3.0-only
 PKG_MAINTAINER:=LianXia233
 PKG_BUILD_PARALLEL:=1
@@ -67,15 +67,15 @@ define Package/$(PKG_NAME)
   SECTION:=luci
   CATEGORY:=LuCI
   SUBMENU:=3. Applications
-  TITLE:=Fibocom FM350-GL 5G 模组管理（Rust 后端 fm350d）
+  TITLE:=Fibocom FM350-GL 5G — управление модемом (бэкенд на Rust — fm350d)
   URL:=https://github.com/LianXia233/luci-app-fm350
   DEPENDS:=+luci-base +rpcd-mod-ucode +kmod-usb-net-rndis +kmod-usb-serial-option
 endef
 
 define Package/$(PKG_NAME)/description
-LuCI 管理界面与 Rust 后端守护 fm350d，用于 Fibocom FM350-GL 模组的状态查询、
-APN 与拨号配置、连接与断开、短信收发、锁频段与锁小区。
-AT 端口由后端独占；IMEI 默认只读，写入需显式开启开关并二次确认。
+LuCI-интерфейс и демон на Rust fm350d для модема Fibocom FM350-GL: состояние,
+APN и подключение, соединение и разрыв, обмен SMS, блокировка диапазонов и сот.
+AT-порт удерживается бэкендом монопольно; IMEI по умолчанию только для чтения, запись требует явного разрешения и подтверждения.
 endef
 
 # ---------------------------------------------------------------- 构建

@@ -95,7 +95,7 @@ var g = parseGtact('+GTACT: 20,6,3,5078,101,102\nOK');
 eq('GTACT rat=20', g.mode, 20);
 eq('GTACT 优先制式 pref', g.pref.join(','), '6,3');
 eq('GTACT 频段不含 PreferredAct', g.bands.join(','), '5078,101,102');
-eq('GTACT prefNames', g.prefNames.join(','), 'NR 优先,LTE 优先');
+eq('GTACT prefNames', g.prefNames.join(','), 'NR,LTE');
 g = parseGtact('+GTACT: 20,,,5041\nOK');
 eq('GTACT 空位占位 pref 空', g.pref.length, 0);
 eq('GTACT 空位占位频段', g.bands.join(','), '5041');
@@ -112,7 +112,7 @@ eq('gtactBandKind 171 → lte', gtactBandKind(171), 'lte');
 eq('gtactBandKind 5041 → nr', gtactBandKind(5041), 'nr');
 eq('gtactBandKind 141 → lte（手册 GTACT <lte_band> 连续枚举 101..171）', gtactBandKind(141), 'lte');
 eq('gtactBandLabel 3', gtactBandLabel(3), 'B3 (III)');
-eq('gtactBandLabel 0', gtactBandLabel(0), '自动选频');
+eq('gtactBandLabel 0', gtactBandLabel(0), 'Автовыбор');
 eq('gtactBandLabel 101', gtactBandLabel(101), 'B1');
 eq('gtactBandLabel 5041', gtactBandLabel(5041), 'n41');
 // 实机回显（CHANGELOG r17：`20,6,3,1,2,4,…`）：1,2,4 必须是 UMTS 而非 LTE
@@ -138,12 +138,12 @@ eq('sinr 物理区间外无效', sinrFromRaw(101), null);
 eq('NR 5041 → n41', bandName('5041', 9), 'n41');
 eq('NR 5010 → n10', bandName('5010', 9), 'n10');
 eq('NR 50512 → n512', bandName('50512', 9), 'n512');
-eq('NR 141 在 NR 语境不得解 n41', bandName('141', 9), '编号 141');
-eq('NR 504 不存在', bandName('504', 9), '编号 504');
-eq('NR 5017 不存在', bandName('5017', 9), '编号 5017');
+eq('NR 141 在 NR 语境不得解 n41', bandName('141', 9), '№ 141');
+eq('NR 504 不存在', bandName('504', 9), '№ 504');
+eq('NR 5017 不存在', bandName('5017', 9), '№ 5017');
 eq('LTE 101 → B1', bandName('101', 4), 'B1');
 eq('LTE 171 → B71', bandName('171', 4), 'B71');
-eq('LTE 188 越界', bandName('188', 4), '编号 188');
+eq('LTE 188 越界', bandName('188', 4), '№ 188');
 eq('LTE 116 手册连续枚举字面 B16', bandName('116', 4), 'B16');
 eq('bandGroup 101 → lte', bandGroup(101), 'lte');
 eq('bandGroup 5041 → nr', bandGroup(5041), 'nr');
@@ -241,13 +241,13 @@ if (ss < 0 || se < 0 || se < ss) {
 var simSlotText = (0, eval)('(function(){ var _ = function(s){ return s; }; ' +
   STATUS_SRC.slice(ss, se) + '\n return simSlotText; })()');
 eq('SIM 卡槽 0/SUB1/无服务', simSlotText('0,"SUB1","NO SERVICE"'),
-  '卡槽0（物理SIM） · SUB1 · 无服务');
+  'Слот 0 (физическая SIM) · SUB1 · Нет сервиса');
 eq('SIM 卡槽 1/SUB2/5G', simSlotText('1, "SUB2", "N"'),
-  '卡槽1（eSIM） · SUB2 · 5G');
-eq('SIM 卡槽 L=4G', simSlotText('0,"SUB1","L"'), '卡槽0（物理SIM） · SUB1 · 4G');
-eq('SIM 卡槽 W=3G', simSlotText('0,"SUB1","W"'), '卡槽0（物理SIM） · SUB1 · 3G');
+  'Слот 1 (eSIM) · SUB2 · 5G');
+eq('SIM 卡槽 L=4G', simSlotText('0,"SUB1","L"'), 'Слот 0 (физическая SIM) · SUB1 · 4G');
+eq('SIM 卡槽 W=3G', simSlotText('0,"SUB1","W"'), 'Слот 0 (физическая SIM) · SUB1 · 3G');
 eq('SIM 卡槽未知服务态保留原文', simSlotText('0,"SUB1","ROAMING"'),
-  '卡槽0（物理SIM） · SUB1 · ROAMING');
+  'Слот 0 (физическая SIM) · SUB1 · ROAMING');
 eq('SIM 卡槽空值', simSlotText(''), '');
 eq('SIM 卡槽非法值保留原文', simSlotText('garbage'), 'garbage');
 eq('SIM 卡槽非法卡槽号保留原文', simSlotText('2,"SUB1","L"'), '2,"SUB1","L"');

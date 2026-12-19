@@ -181,7 +181,7 @@ function rpcCall(method, params, timeoutSec) {
 	if (downRemain > 0) {
 		return {
 			ok: false,
-			error: 'Rust 后端无应答，已暂停请求（约 ' + downRemain + 's 后自动恢复）',
+			error: 'Бэкенд Rust не отвечает, запросы приостановлены (возобновление примерно через ' + downRemain + ' с)',
 			cause: 'circuit-open'
 		};
 	}
@@ -205,7 +205,7 @@ function rpcCall(method, params, timeoutSec) {
 		noteBackendDown();
 		return {
 			ok: false,
-			error: 'Rust 后端未运行（127.0.0.1:' + port + ' 未监听）：请确认 fm350d 服务已启动',
+			error: 'Бэкенд Rust не запущен (127.0.0.1:' + port + ' не прослушивается): убедитесь, что служба fm350d запущена',
 			cause: 'not-listening'
 		};
 	}
@@ -219,7 +219,7 @@ function rpcCall(method, params, timeoutSec) {
 	const tmp = '/tmp/fm350-rpc-' + rid + '.json';
 	const payload = { id: 1, method: method, params: params };
 	if (!fs.writefile(tmp, sprintf('%J', payload) + '\n')) {
-		return { ok: false, error: '无法写 RPC 请求临时文件（/tmp 满？）', cause: 'tmp-write' };
+		return { ok: false, error: 'Не удалось записать временный файл RPC-запроса (/tmp переполнена?)', cause: 'tmp-write' };
 	}
 	chmod_private(tmp);
 
@@ -229,7 +229,7 @@ function rpcCall(method, params, timeoutSec) {
 		try { fs.unlink(tmp); } catch (e) { /* 忽略 */ }
 		return {
 			ok: false,
-			error: '系统缺少 nc（busybox 未编译 nc applet），无法连接后端：请安装 netcat 后重试',
+			error: 'В системе нет nc (в busybox не собран applet nc), невозможно подключиться к бэкенду: установите netcat и повторите попытку',
 			cause: 'no-nc'
 		};
 	}
@@ -252,11 +252,11 @@ function rpcCall(method, params, timeoutSec) {
 		p = fs.popen(raw, 'r');
 	} catch (e) {
 		try { fs.unlink(tmp); } catch (e2) { /* 清不掉不影响主流程 */ }
-		return { ok: false, error: '无法连接 Rust 后端: ' + e.message, cause: 'spawn-failed' };
+		return { ok: false, error: 'Не удалось подключиться к бэкенду Rust: ' + e.message, cause: 'spawn-failed' };
 	}
 	if (!p) {
 		try { fs.unlink(tmp); } catch (e2) { /* 忽略 */ }
-		return { ok: false, error: '无法连接 Rust 后端', cause: 'spawn-failed' };
+		return { ok: false, error: 'Не удалось подключиться к бэкенду Rust', cause: 'spawn-failed' };
 	}
 
 	const line = p.read('line');
@@ -269,8 +269,8 @@ function rpcCall(method, params, timeoutSec) {
 		noteBackendDown();
 		return {
 			ok: false,
-			error: 'Rust 后端应答超时（超过 ' + budgetSec
-				+ 's 未返回）：模组可能正在重连或执行长命令，请稍后重试',
+			error: 'Тайм-аут ответа бэкенда Rust (более ' + budgetSec
+				+ ' с без ответа): возможно, модем переподключается или выполняет длинную команду; повторите попытку позже',
 			cause: timeoutBin != '' ? 'timeout' : 'no-reply'
 		};
 	}
@@ -280,7 +280,7 @@ function rpcCall(method, params, timeoutSec) {
 	clearBackendDown();
 	const s = '' + line;
 	if (substr(s, 0, 1) != '{') {
-		return { ok: false, error: 'Rust 后端应答异常: ' + substr(s, 0, 160), cause: 'bad-reply' };
+		return { ok: false, error: 'Неожиданный ответ бэкенда Rust: ' + substr(s, 0, 160), cause: 'bad-reply' };
 	}
 	return { ok: true, raw: s };
 }
@@ -364,7 +364,7 @@ function no_modem_raw(method) {
 				signal: {},
 				pdp: {},
 				temperature: null,
-				reason: '模组未识别：配置的 AT 口 ' + port + ' 不存在，且未发现 FM350（0e8d:7127 / 2cb7）串口。插件已进入无模组待机。'
+				reason: 'Модем не обнаружен: настроенный AT-порт ' + port + ' не существует, а порты FM350 (0e8d:7127 / 2cb7) не найдены. Плагин перешёл в режим ожидания без модема.'
 			}
 		});
 	return sprintf('%J', {
@@ -383,7 +383,7 @@ function no_modem_raw(method) {
  *   key 非 null —— 读缓存生效（只用于轮询类读端点，写类恒 null）。 */
 function rpc_cached(method, params, to, key, gate) {
 	if (gate && !daemon_alive())
-		return { ok: false, error: '后端守护未运行：请执行 /etc/init.d/fm350d start，或检查插件是否完整安装' };
+		return { ok: false, error: 'Демон бэкенда не запущен: выполните /etc/init.d/fm350d start или проверьте, полностью ли установлен плагин' };
 	if (fs.readfile(NO_MODEM_FLAG) != null) {
 		const raw = no_modem_raw(method);
 		if (raw != null)
@@ -392,7 +392,7 @@ function rpc_cached(method, params, to, key, gate) {
 			return {
 				ok: false,
 				cause: 'no-modem',
-				error: '未检测到 FM350 模组（配置的 AT 口不存在，且未发现 FM350（0e8d:7127 / 2cb7）串口）：插件处于无模组待机，已跳过该操作'
+				error: 'Модем FM350 не обнаружен (настроенный AT-порт не существует, порты FM350 (0e8d:7127 / 2cb7) не найдены): плагин в режиме ожидания без модема, операция пропущена'
 			};
 	}
 	if (key != null) {
@@ -443,7 +443,7 @@ function sms_dispatch(req, readOnly) {
 	let a = req.args;
 	let action = (a.action != null) ? s(a.action) : '';
 	if (action == '')
-		return { ok: false, error: '缺少 action' };
+		return { ok: false, error: 'Отсутствует параметр action' };
 	let readKnown = ['list', 'capacity', 'get_smsc', 'session_open', 'session_renew',
 		'session_release', 'store_stats', 'store_read'];
 	let known = ['list', 'send', 'delete', 'capacity', 'get_smsc',
@@ -452,9 +452,9 @@ function sms_dispatch(req, readOnly) {
 	let memW = (a.mem != null && s(a.mem) != '');
 	if (readOnly) {
 		if (index(readKnown, action) < 0)
-			return { ok: false, error: '只读方法不支持该短信动作: ' + action };
+			return { ok: false, error: 'Метод только для чтения не поддерживает это SMS-действие: ' + action };
 	} else if (index(known, action) < 0) {
-		return { ok: false, error: '不支持的短信动作: ' + action };
+		return { ok: false, error: 'Неподдерживаемое SMS-действие: ' + action };
 	}
 	let params = { action: action, _rid: (a._rid != null) ? s(a._rid) : null };
 	if (a.destination != null)
@@ -499,7 +499,7 @@ return {
 			'call': function(req) {
 				let kind = s(get_arg(req, 'kind', ''));
 				if (kind == '')
-					return { ok: false, error: '缺少 kind' };
+					return { ok: false, error: 'Отсутствует параметр kind' };
 				let params = { kind: kind };
 				let apn = s(get_arg(req, 'apn', ''));
 				let pdpType = s(get_arg(req, 'pdp_type', ''));
@@ -529,7 +529,7 @@ return {
 			'call': function(req) {
 				let id = s(get_arg(req, 'id', ''));
 				if (id == '')
-					return { ok: false, error: '缺少 id' };
+					return { ok: false, error: 'Отсутствует параметр id' };
 				return rpc_cached('task/cancel', { id: id }, TMO_READ, null, true);
 			}
 		},
@@ -593,7 +593,7 @@ return {
 			'call': function(req) {
 				let cmd = s(get_arg(req, 'cmd', ''));
 				if (cmd == '')
-					return { ok: false, error: '缺少 cmd 参数' };
+					return { ok: false, error: 'Отсутствует параметр cmd' };
 				return call_and_clear('at', { cmd: cmd }, TMO_WRITE, true);
 			}
 		},
@@ -603,7 +603,7 @@ return {
 			'call': function(req) {
 				let args = s(get_arg(req, 'args', ''));
 				if (args == '')
-					return { ok: false, error: '缺少 args，例如 14 / 2 / 20 / 20,6,3,5078' };
+					return { ok: false, error: 'Отсутствует параметр args, например 14 / 2 / 20 / 20,6,3,5078' };
 				return call_and_clear('lock/band', { args: args }, TMO_WRITE, true);
 			}
 		},
@@ -612,7 +612,7 @@ return {
 			'call': function(req) {
 				let args = s(get_arg(req, 'args', ''));
 				if (args == '')
-					return { ok: false, error: '缺少 args，例如 1,11,0,627264,280,3 或 0 取消' };
+					return { ok: false, error: 'Отсутствует параметр args, например 1,11,0,627264,280,3 или 0 для отмены' };
 				return call_and_clear('lock/cell', { args: args }, TMO_WRITE, true);
 			}
 		},
@@ -638,12 +638,12 @@ return {
 				let value = s(get_arg(req, 'value', ''));
 				let confirm = s(get_arg(req, 'confirm', ''));
 				if (value == '')
-					return { ok: false, error: '缺少 IMEI 值' };
+					return { ok: false, error: 'Отсутствует значение IMEI' };
 				if (!match(value, /^[0-9]{15}$/))
-					return { ok: false, error: 'IMEI 必须为 15 位数字' };
+					return { ok: false, error: 'IMEI должен состоять из 15 цифр' };
 				/* 显式比较 '1'：ubus 参数一律为字符串，'0' 在 ucode 中是真值 */
 				if (confirm != '1')
-					return { ok: false, error: '缺少二次确认参数 confirm=1' };
+					return { ok: false, error: 'Отсутствует параметр повторного подтверждения confirm=1' };
 				return call_and_clear('imei', { value: value, confirm: confirm }, TMO_WRITE, true);
 			}
 		},
@@ -654,7 +654,7 @@ return {
 			'call': function(req) {
 				let slot = s(get_arg(req, 'slot', '0'));
 				if (slot != '0' && slot != '1')
-					return { ok: false, error: '卡槽只能是 0 或 1' };
+					return { ok: false, error: 'Слот может быть только 0 или 1' };
 				return call_and_clear('sim', { slot: slot }, TMO_WRITE, true);
 			}
 		},
@@ -663,7 +663,7 @@ return {
 			'call': function(req) {
 				let mode = s(get_arg(req, 'mode', '1'));
 				if (mode != '0' && mode != '1')
-					return { ok: false, error: '模式只能是 0 或 1' };
+					return { ok: false, error: 'Режим может быть только 0 или 1' };
 				return call_and_clear('cfun', { mode: mode }, TMO_WRITE, true);
 			}
 		},
@@ -672,7 +672,7 @@ return {
 			'call': function(req) {
 				let mode = s(get_arg(req, 'mode', '40'));
 				if (!match(mode, /^[0-9]+$/))
-					return { ok: false, error: 'USB 模式必须为数字' };
+					return { ok: false, error: 'Режим USB должен быть числом' };
 				return call_and_clear('usbmode', { mode: mode }, TMO_WRITE, true);
 			}
 		},
@@ -689,9 +689,9 @@ return {
 				let ch = s(get_arg(req, 'channel', ''));
 				let cmd = s(get_arg(req, 'cmd', ''));
 				if (ch != 'adb' && ch != 'ssh')
-					return { ok: false, error: '通道只能是 adb 或 ssh' };
+					return { ok: false, error: 'Канал может быть только adb или ssh' };
 				if (cmd == '')
-					return { ok: false, error: '缺少 cmd 参数' };
+					return { ok: false, error: 'Отсутствует параметр cmd' };
 				return rpc_cached('modexec', { channel: ch, cmd: cmd }, 30, null, false);
 			}
 		},
@@ -705,9 +705,9 @@ return {
 				let key = s(get_arg(req, 'key', ''));
 				let val = s(get_arg(req, 'value', ''));
 				if (key == '')
-					return { ok: false, error: '缺少 key' };
+					return { ok: false, error: 'Отсутствует параметр key' };
 				if (!match(key, /^[a-z_][a-z0-9_]*$/))
-					return { ok: false, error: '键名不合法' };
+					return { ok: false, error: 'Недопустимое имя ключа' };
 				/* 配置写完立刻清读缓存：改完配置的下一拍页面就能看到新值 */
 				let r = call_and_clear('set', { key: key, value: val }, TMO_WRITE, false);
 				/* 用户刚改了 AT 口：清掉无模组标记，让下一次状态查询立即按新口
@@ -757,9 +757,9 @@ return {
 				let number = s(get_arg(req, 'number', ''));
 				let text = get_arg(req, 'text', '');
 				if (number == '')
-					return { ok: false, error: '缺少收件人号码' };
+					return { ok: false, error: 'Отсутствует номер получателя' };
 				if (text == null || s(text) == '')
-					return { ok: false, error: '缺少短信内容' };
+					return { ok: false, error: 'Отсутствует текст SMS' };
 				return call_and_clear('sms/send', { number: number, text: text }, TMO_WRITE, true);
 			}
 		},
@@ -768,7 +768,7 @@ return {
 			'call': function(req) {
 				let index = s(get_arg(req, 'index', ''));
 				if (!match(index, /^[0-9]+$/))
-					return { ok: false, error: '序号必须为数字' };
+					return { ok: false, error: 'Индекс должен быть числом' };
 				return call_and_clear('sms/delete', { index: int(index) }, TMO_WRITE, true);
 			}
 		},
@@ -779,7 +779,7 @@ return {
 				if (mem == '')
 					return rpc_cached('sms/storage', {}, null, null, true);
 				if (!match(mem, /^[A-Za-z]{2}$/))
-					return { ok: false, error: '存储名不合法（ME / SM）' };
+					return { ok: false, error: 'Недопустимое имя хранилища (ME / SM)' };
 				return call_and_clear('sms/storage', { mem: mem }, TMO_WRITE, true);
 			}
 		}

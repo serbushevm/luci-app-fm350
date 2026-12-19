@@ -36,7 +36,9 @@ use crate::config::Config;
 /// 例：`AT+GTACT=20,6,3,5078` = 三模 + NR 优先于 LTE + 锁 n78。
 pub fn lock_band(at: &AtHandle, cfg: &Config, args: &[String]) -> AtResult<Vec<(String, String)>> {
     if args.is_empty() {
-        return Err("缺少 AT+GTACT 参数，例如 14 / 2 / 20 / 20,6,3,5078".to_string());
+        return Err(
+            "Отсутствуют аргументы AT+GTACT, например 14 / 2 / 20 / 20,6,3,5078".to_string(),
+        );
     }
     // 下发前先在本地校验：本函数走的是 CFUN=0 → 下发 → CFUN=1 的下电上电
     // 序列，一次失败就意味着白付一次数十秒的断网。手册把合法参数写得很死
@@ -61,7 +63,7 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
     for (k, item) in args.iter().enumerate() {
         if item.bytes().any(|b| b == b'\r' || b == b'\n') {
             return Err(format!(
-                "第 {} 个参数含 CRLF（{:?}），可在 AT 口上注入额外指令，已拒绝",
+                "Аргумент № {} содержит CRLF ({:?}): через AT-порт можно было бы внедрить дополнительные команды; отклонено",
                 k + 1,
                 item
             ));
@@ -70,12 +72,15 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
     let tok = |i: usize| args.get(i).map(|s| s.trim()).unwrap_or("");
 
     // 第 1 位：<rat>
-    let rat: u32 = tok(0)
-        .parse()
-        .map_err(|_| format!("<rat> 必须是整数，当前为 {:?}", tok(0)))?;
+    let rat: u32 = tok(0).parse().map_err(|_| {
+        format!(
+            "<rat> должен быть целым числом, текущее значение {:?}",
+            tok(0)
+        )
+    })?;
     if !GTACT_RATS.contains(&rat) {
         return Err(format!(
-            "<rat>={} 不在手册 §11.1.14 的枚举内，合法值为 {:?}（10 = 自动，20 = 三模全开）",
+            "<rat>={} не входит в перечисление §11.1.14 руководства; допустимые значения {:?} (10 = авто, 20 = все три режима)",
             rat, GTACT_RATS
         ));
     }
@@ -88,8 +93,8 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
         }
         let v: u32 = t.parse().map_err(|_| {
             format!(
-                "第 {} 位是 <PreferredAct{}>，必须是整数或留空，当前为 {:?}。\
-                 频段参数要从第 4 位开始写，例如 20,6,3,5078 或 20,,,5078",
+                "Позиция № {} — это <PreferredAct{}>; она должна быть целым числом или пустой, текущее значение {:?}. \
+                 Аргументы диапазонов записываются с 4-й позиции, например 20,6,3,5078 или 20,,,5078",
                 i + 1,
                 i,
                 t
@@ -97,8 +102,8 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
         })?;
         if !GTACT_PREFS.contains(&v) {
             return Err(format!(
-                "<PreferredAct{}>={} 非法，手册只允许 2(WCDMA) / 3(LTE) / 6(NR-RAN)。\
-                 若本意是锁频段，请把它移到第 4 位之后",
+                "<PreferredAct{}>={} недопустимо: руководство допускает только 2(WCDMA) / 3(LTE) / 6(NR-RAN). \
+                 Если имелась в виду блокировка диапазона, перенесите значение на позицию после 4-й",
                 i, v
             ));
         }
@@ -126,8 +131,8 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
         if let Some(p) = p1 {
             if !acts.contains(&p) {
                 return Err(format!(
-                    "<PreferredAct1>={} 不属于 <rat>={} 的制式组合（手册要求 Selected parameter \
-                     must be a part of <Act>，合法集合 {:?}）",
+                    "<PreferredAct1>={} не входит в комбинацию режимов для <rat>={} (по руководству Selected parameter must be a part of <Act>; \
+                     допустимое множество {:?})",
                     p, rat, acts
                 ));
             }
@@ -151,8 +156,7 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
         );
         if !ok {
             return Err(format!(
-                "三模（rat=20）下 PreferredAct 组合 ({:?},{:?}) 不在手册 RAT Combination Table 内，\
-                 模组会直接 rejected",
+                "Для трёх режимов (rat=20) комбинация PreferredAct ({:?},{:?}) отсутствует в таблице RAT Combination Table руководства; модем вернёт rejected",
                 p1, p2
             ));
         }
@@ -166,7 +170,7 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
         }
         if t.parse::<u32>().is_err() {
             return Err(format!(
-                "第 {} 个频段参数 {:?} 不是非负整数（手册编码：LTE=100+n、NR=\"50\"+n、UMTS=1..10、0=自动）",
+                "Аргумент диапазона № {} ({:?}) не является неотрицательным целым числом (кодирование по руководству: LTE=100+n, NR=\"50\"+n, UMTS=1..10, 0=авто)",
                 k + 1,
                 t
             ));
@@ -185,12 +189,15 @@ fn validate_gtact(args: &[String]) -> AtResult<()> {
 /// 提前截断当前命令行、把后续文本当成新命令注入）。
 pub fn lock_cell(at: &AtHandle, cfg: &Config, args: &[String]) -> AtResult<Vec<(String, String)>> {
     if args.is_empty() {
-        return Err("缺少 AT+EMMCHLCK 参数，例如 1,11,0,627264,280,3 或 0（取消）".to_string());
+        return Err(
+            "Отсутствуют аргументы AT+EMMCHLCK, например 1,11,0,627264,280,3 или 0 (отмена)"
+                .to_string(),
+        );
     }
     for (k, item) in args.iter().enumerate() {
         if item.bytes().any(|b| b == b'\r' || b == b'\n') {
             return Err(format!(
-                "第 {} 个参数含 CRLF（{:?}），可在 AT 口上注入额外指令，已拒绝",
+                "Аргумент № {} содержит CRLF ({:?}): через AT-порт можно было бы внедрить дополнительные команды; отклонено",
                 k + 1,
                 item
             ));
@@ -198,7 +205,7 @@ pub fn lock_cell(at: &AtHandle, cfg: &Config, args: &[String]) -> AtResult<Vec<(
     }
     if !matches!(args[0].trim(), "1" | "0") {
         return Err(format!(
-            "AT+EMMCHLCK 第一个参数只能是 1（锁定）或 0（取消），当前为 {:?}",
+            "Первый аргумент AT+EMMCHLCK может быть только 1 (заблокировать) или 0 (отменить); текущее значение {:?}",
             args[0].trim()
         ));
     }
@@ -209,7 +216,7 @@ pub fn lock_cell(at: &AtHandle, cfg: &Config, args: &[String]) -> AtResult<Vec<(
         }
         if t.parse::<u32>().is_err() {
             return Err(format!(
-                "第 {} 个参数 {:?} 不是非负整数（AT+EMMCHLCK 参数会原样拼进 AT 口）",
+                "Аргумент № {} ({:?}) не является неотрицательным целым числом (аргументы AT+EMMCHLCK передаются в AT-порт как есть)",
                 k + 1,
                 t
             ));
@@ -295,10 +302,13 @@ pub fn set_rat_order(at: &AtHandle, cfg: &Config, order: &[String]) -> AtResult<
         }
     }
     if codes.is_empty() {
-        return Err("缺少有效制式：可填 UMTS / LTE / NR（或编码 2 / 4 / 128）".to_string());
+        return Err(
+            "Не указан допустимый режим: допустимо UMTS / LTE / NR (или коды 2 / 4 / 128)"
+                .to_string(),
+        );
     }
     if codes.len() > 4 {
-        return Err("优先制式最多 4 个".to_string());
+        return Err("Не более 4 приоритетных режимов".to_string());
     }
     run(at, cfg, &at_cmd::set_eprartl(&codes))
 }
@@ -309,7 +319,10 @@ pub fn set_rat_order(at: &AtHandle, cfg: &Config, order: &[String]) -> AtResult<
 /// 这类无意义指令发给模组（部分固件会回 OK 但状态不变，用户误以为成功）。
 pub fn set_sim_slot(at: &AtHandle, cfg: &Config, slot: u32) -> AtResult<String> {
     if slot > 1 {
-        return Err(format!("SIM 卡槽只能是 0 或 1，当前为 {}", slot));
+        return Err(format!(
+            "Слот SIM может быть только 0 или 1; текущее значение: {}",
+            slot
+        ));
     }
     run_as(at, AtPriority::High, cfg, &at_cmd::set_sim_slot(slot))
 }
@@ -317,7 +330,10 @@ pub fn set_sim_slot(at: &AtHandle, cfg: &Config, slot: u32) -> AtResult<String> 
 /// 在线/飞行模式。允许 0（最低功能）、1（在线）、4（飞行模式）。
 pub fn set_cfun(at: &AtHandle, cfg: &Config, mode: u32) -> AtResult<String> {
     if !matches!(mode, 0 | 1 | 4) {
-        return Err(format!("CFUN 模式只能是 0、1 或 4，当前为 {}", mode));
+        return Err(format!(
+            "Режим CFUN может быть только 0, 1 или 4; текущее значение: {}",
+            mode
+        ));
     }
     run_as(at, AtPriority::High, cfg, &at_cmd::set_cfun(mode))
 }
@@ -336,8 +352,9 @@ pub fn set_cfun(at: &AtHandle, cfg: &Config, mode: u32) -> AtResult<String> {
 pub fn set_usb_mode(at: &AtHandle, cfg: &Config, mode: u32) -> AtResult<String> {
     if !matches!(mode, 40 | 41) {
         return Err(format!(
-            "USB 模式只能是 40（标准：RNDIS+AT+GNSS+META+DEBUG+NPT+ADB）或 \
-             41（诊断：额外开 AP(LOG)+AP(META)，手册 §13.1.1），当前为 {}",
+            "Режим USB может быть только 40 (стандартный: RNDIS+AT+GNSS+META+DEBUG+NPT+ADB) или 41 (диагностический: \
+             дополнительно AP(LOG)+AP(META), §13.1.1 руководства); текущее значение: \
+             {}",
             mode
         ));
     }
@@ -475,12 +492,12 @@ mod tests {
         .unwrap_err();
         assert!(e.contains("CRLF"), "{}", e);
         let e = lock_cell(&at, &cfg, &s(&["2", "11"])).unwrap_err();
-        assert!(e.contains("1（锁定）或 0"), "{}", e);
+        assert!(e.contains("1 (заблокировать) или 0"), "{}", e);
         let e = lock_cell(&at, &cfg, &s(&["1", "11", "0", "n78"])).unwrap_err();
-        assert!(e.contains("非负整数"), "{}", e);
+        assert!(e.contains("неотрицательным целым числом"), "{}", e);
         // 取消路径 `0` 应通过参数校验（其后错误来自 AT 口，而非校验）
         let e = lock_cell(&at, &cfg, &s(&["0"])).unwrap_err();
-        assert!(!e.contains("第一个参数"), "{}", e);
+        assert!(!e.contains("Первый аргумент"), "{}", e);
     }
 
     /// 手册 §11.1.13 的 `<RAT num>` = 0 表示 No prefer，应能下发清除命令。
@@ -493,7 +510,7 @@ mod tests {
         for token in ["0", "none", "clear"] {
             let e = set_rat_order(&at, &cfg, &[token.to_string()]).unwrap_err();
             assert!(
-                !e.contains("缺少有效制式"),
+                !e.contains("Не указан допустимый режим"),
                 "{} 被误当成非法制式：{}",
                 token,
                 e

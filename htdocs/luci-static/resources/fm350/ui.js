@@ -114,10 +114,10 @@ var Ui = (function () {
 			inputs[f.key] = input;
 		}
 		var actions = E('div', { 'class': 'at-modal-actions' });
-		var cancel = api.button('取消', 'cbi-button-neutral', function () {
+		var cancel = api.button('Отмена', 'cbi-button-neutral', function () {
 			if (mask.parentNode) mask.parentNode.removeChild(mask);
 		});
-		var ok = api.button('确定', 'cbi-button-positive', function () {
+		var ok = api.button('ОК', 'cbi-button-positive', function () {
 			var values = {};
 			for (var key in inputs) values[key] = inputs[key].value;
 			if (mask.parentNode) mask.parentNode.removeChild(mask);
@@ -203,13 +203,13 @@ var Ui = (function () {
 		}
 
 		var err = AtWs.client.error || AtWs.client.backendDownError
-			|| '正在等待 at-webserver 服务启动，页面会在恢复后自动刷新。';
+			|| 'Ожидание запуска службы at-webserver; страница обновится автоматически, когда она появится.';
 		var banner = E('div', {
 			'class': 'alert-message warning mt5700-float-notice',
 			'role': 'status',
 			'aria-live': 'polite'
 		}, [
-			E('strong', {}, '模组后端未就绪：'),
+			E('strong', {}, 'Бэкенд модема не готов: '),
 			E('span', {}, err)
 		]);
 
@@ -218,8 +218,8 @@ var Ui = (function () {
 		var dismiss = E('button', {
 			'class': 'mt5700-float-notice-x',
 			'type': 'button',
-			'aria-label': '关闭提示',
-			'title': '关闭提示'
+			'aria-label': 'Закрыть подсказку',
+			'title': 'Закрыть подсказку'
 		}, '×');
 		dismiss.addEventListener('click', function () {
 			if (banner.parentNode) banner.parentNode.removeChild(banner);
@@ -310,7 +310,7 @@ var Ui = (function () {
 			if (typeof onReady === 'function') onReady();
 		}).catch(function (err) {
 			/* connect 自身已保证不 reject；这里是最后一道兜底，保证页面不白屏 */
-			console.warn('启动流程异常', err);
+			console.warn('Сбой запуска', err);
 			if (typeof onReady === 'function') {
 				try { onReady(); } catch (e) { /* ignore */ }
 			}
@@ -336,10 +336,10 @@ var Ui = (function () {
 			var code = msg.match(/CME ERROR:\s*(\d+)/);
 			if (code) {
 				var map = {
-					'1': '未指定的错误', '3': '操作不允许', '4': '操作不支持', '10': '模组忙',
-					'11': 'PIN 未输入或错误', '13': 'SIM 故障', '14': 'SIM 已满', '21': '无效字符',
-					'22': '无效索引', '100': '未知错误', '513': 'SIM 锁定', '515': 'SIM 错误',
-					'516': '内存满', '517': '无效内存索引', '518': '内存错误'
+					'1': 'Неуказанная ошибка', '3': 'Операция не разрешена', '4': 'Операция не поддерживается', '10': 'Модем занят',
+					'11': 'PIN не введён или неверен', '13': 'Неисправность SIM', '14': 'Память SIM заполнена', '21': 'Недопустимые символы',
+					'22': 'Недопустимый индекс', '100': 'Неизвестная ошибка', '513': 'SIM заблокирована', '515': 'Ошибка SIM',
+					'516': 'Память заполнена', '517': 'Недопустимый индекс памяти', '518': 'Ошибка памяти'
 				};
 				return map[code[1]] || msg;
 			}
@@ -367,7 +367,7 @@ var Ui = (function () {
 		var chk = document.createElement('input');
 		chk.type = 'checkbox';
 		chk.checked = true;
-		var label = E('label', { 'class': 'at-autorefresh-label' }, '自动刷新 ');
+		var label = E('label', { 'class': 'at-autorefresh-label' }, 'Автообновление ');
 		label.insertBefore(chk, label.firstChild);
 		var sel = document.createElement('select');
 		sel.className = 'cbi-input-select';
@@ -375,7 +375,7 @@ var Ui = (function () {
 		[3, 5, 10, 15, 30, 60].forEach(function (s) {
 			var opt = document.createElement('option');
 			opt.value = String(s);
-			opt.textContent = s + ' 秒';
+			opt.textContent = s + ' с';
 			if (s === interval) opt.selected = true;
 			sel.appendChild(opt);
 		});

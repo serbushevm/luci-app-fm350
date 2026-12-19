@@ -133,7 +133,7 @@ function grade(rsrp, sinr) {
 }
 
 function gradeText(g) {
-	return g === 'good' ? _('优') : (g === 'ok' ? _('良') : (g === 'mid' ? _('中') : (g === 'bad' ? _('差') : null)));
+	return g === 'good' ? _('Отл.') : (g === 'ok' ? _('Хор.') : (g === 'mid' ? _('Сред.') : (g === 'bad' ? _('Плох.') : null)));
 }
 
 function rsrqKind(rsrq) {
@@ -224,11 +224,11 @@ function simSlotText(raw) {
 		return x.trim().replace(/^"+|"+$/g, '').trim();
 	});
 	if (parts.length < 2 || (parts[0] !== '0' && parts[0] !== '1')) return s;
-	var slot = parts[0] === '0' ? _('卡槽0（物理SIM）') : _('卡槽1（eSIM）');
+	var slot = parts[0] === '0' ? _('Слот 0 (физическая SIM)') : _('Слот 1 (eSIM)');
 	var sub = parts[1] || '';
 	var mode = (parts[2] || '').toUpperCase();
 	var service = {
-		'NO SERVICE': _('无服务'),
+		'NO SERVICE': _('Нет сервиса'),
 		'N': _('5G'),
 		'L': _('4G'),
 		'W': _('3G')
@@ -245,31 +245,31 @@ function simSlotText(raw) {
  * 与后端 temp.rs::sensor_name 保持逐路一致。 */
 function sensorMeta(id) {
 	var map = {
-		1:  { code: 'soc_max',      name: 'SoC 综合峰值' },
-		2:  { code: 'cpu_little0',  name: 'CPU 核心 0' },
-		3:  { code: 'cpu_little1',  name: 'CPU 核心 1' },
-		4:  { code: 'cpu_little2',  name: 'CPU 核心 2' },
-		5:  { code: 'cpu_little3',  name: 'CPU 核心 3' },
-		6:  { code: 'gpu0',         name: 'GPU 核心 0' },
-		7:  { code: 'gpu1',         name: 'GPU 渲染引擎' },
-		8:  { code: 'dramc',        name: 'DRAM 内存控制' },
-		9:  { code: 'mmsys',        name: '多媒体系统' },
-		10: { code: 'md_5g',        name: '5G 基带核心' },
-		11: { code: 'md_4g',        name: '4G 基带核心' },
-		12: { code: 'md_3g',        name: '3G 基带核心' },
-		13: { code: 'soc_dram_ntc', name: 'SoC/DRAM 热敏' },
-		14: { code: 'ltepa_ntc',    name: '4G LTE 功放 NTC' },
-		15: { code: 'nrpa_ntc',     name: '5G NR 功放 NTC' },
-		16: { code: 'rf_ntc',       name: '射频芯片 NTC' },
-		17: { code: 'md_rf',        name: '基带射频前端' },
-		18: { code: 'conn_gps',     name: '连接/GNSS 子系统' },
-		19: { code: 'pmic',         name: '主电源管理' },
-		20: { code: 'pmic_vcore',   name: 'VCore 核心供电' },
-		21: { code: 'pmic_vproc',   name: 'VProc 处理器供电' },
-		22: { code: 'pmic_vgpu',    name: 'VGPU 显存供电' },
-		23: { code: 'crystal',      name: '晶振' }
+		1:  { code: 'soc_max',      name: 'Пик SoC (общий)' },
+		2:  { code: 'cpu_little0',  name: 'Ядро CPU 0' },
+		3:  { code: 'cpu_little1',  name: 'Ядро CPU 1' },
+		4:  { code: 'cpu_little2',  name: 'Ядро CPU 2' },
+		5:  { code: 'cpu_little3',  name: 'Ядро CPU 3' },
+		6:  { code: 'gpu0',         name: 'Ядро GPU 0' },
+		7:  { code: 'gpu1',         name: 'Графический движок GPU' },
+		8:  { code: 'dramc',        name: 'Контроллер памяти DRAM' },
+		9:  { code: 'mmsys',        name: 'Мультимедиа-система' },
+		10: { code: 'md_5g',        name: 'Ядро baseband 5G' },
+		11: { code: 'md_4g',        name: 'Ядро baseband 4G' },
+		12: { code: 'md_3g',        name: 'Ядро baseband 3G' },
+		13: { code: 'soc_dram_ntc', name: 'Термистор SoC/DRAM' },
+		14: { code: 'ltepa_ntc',    name: 'NTC усилителя 4G LTE' },
+		15: { code: 'nrpa_ntc',     name: 'NTC усилителя 5G NR' },
+		16: { code: 'rf_ntc',       name: 'NTC радиочипа' },
+		17: { code: 'md_rf',        name: 'Радиочастотный тракт baseband' },
+		18: { code: 'conn_gps',     name: 'Подсистема подключения/GNSS' },
+		19: { code: 'pmic',         name: 'Основной контроллер питания' },
+		20: { code: 'pmic_vcore',   name: 'Питание ядра VCore' },
+		21: { code: 'pmic_vproc',   name: 'Питание процессора VProc' },
+		22: { code: 'pmic_vgpu',    name: 'Питание VGPU' },
+		23: { code: 'crystal',      name: 'Кварцевый резонатор' }
 	};
-	return map[id] || { code: 'sensor_' + id, name: _('传感器 #') + id };
+	return map[id] || { code: 'sensor_' + id, name: _('Датчик № ') + id };
 }
 
 /* 温度梯级判定：低于45℃清凉(cool)，45~60℃正常(normal)，60~72℃温热(warm)，高于72℃极热(hot) */
@@ -464,13 +464,13 @@ function injectFrostedGlassTheme() {
 			content: ""; position: absolute; top: 0; left: 0; right: 0; height: 2px;
 			background: linear-gradient(90deg, #f59e0b, #ef4444);
 		}
-		.fm350-sensor-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 4px; }
+		.fm350-sensor-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 4px; }
 		.fm350-sensor-info { display: flex; align-items: center; gap: 5px; min-width: 0; }
 		.fm350-sensor-id {
 			font-size: 0.68rem; font-weight: 700; color: #64748b;
 			background: rgba(100, 116, 139, 0.1); padding: 1px 5px; border-radius: 5px; flex: 0 0 auto;
 		}
-		.fm350-sensor-name { font-size: 0.74rem; font-weight: 600; color: #334155; overflow-wrap: anywhere; }
+		.fm350-sensor-name { font-size: 0.74rem; font-weight: 600; color: #334155; overflow-wrap: break-word; }
 		.fm350-sensor-temp-box {
 			display: flex; align-items: baseline; justify-content: space-between;
 			gap: 4px; margin-top: 2px; margin-bottom: 6px;
@@ -748,9 +748,11 @@ return view.extend({
 		var pdpActive = !!pdp.active;
 		var pdpHasIpv4 = pdpActive && !!pdp.ipv4;
 		var pdpHasIpv6 = pdpActive && !!pdp.ipv6;
-		var pdpStatus = pdpActive ? _('已连接') :
-			(!info.iccid ? _('SIM 未就绪 / 无服务') :
-				(sig.reg_state && sig.reg_state.indexOf('已注册') < 0 ? _('无服务 / 未注册') : _('PDP 未激活')));
+		var pdpStatus = pdpActive ? _('Подключено') :
+			(!info.iccid ? _('SIM не готова / нет сервиса') :
+				/* ВАЖНО: проверка регистрозависима — «Зарегистрирован (…)» из modem/signal.rs (reg_text)
+				 * содержит токен с прописной, а «Не зарегистрирован» — нет; меняя текст, сохрани это различие. */
+				(sig.reg_state && sig.reg_state.indexOf('Зарегистрирован') < 0 ? _('Нет сервиса / не зарегистрирован') : _('PDP не активирован')));
 		var temp = st ? (st.temperature || null) : null;
 		var sensors = (temp && temp.sensors) ? temp.sensors : [];
 		/* 无模组工作状态：/api/status 在模组缺席/端口失配时返回结构化待机
@@ -772,18 +774,18 @@ return view.extend({
 			E('div', { 'class': 'fm350-hero-info' }, [
 				E('h2', {}, [
 					SVG_ICONS.tower(),
-					_('FM350-GL 模组状态'),
-					loading === true ? tag(_('读取中…'), 'ok')
-					                 : noModem ? tag(_('未检测到模组'), 'bad')
-					                 : portMismatch ? tag(_('AT 口不可用'), 'bad')
-					                 : (st && st.at_ready ? tag(_('已在线'), 'good') : tag(_('离线'), 'bad'))
+					_('Состояние модема FM350-GL'),
+					loading === true ? tag(_('Загрузка…'), 'ok')
+					                 : noModem ? tag(_('Модем не обнаружен'), 'bad')
+					                 : portMismatch ? tag(_('AT-порт недоступен'), 'bad')
+					                 : (st && st.at_ready ? tag(_('В сети'), 'good') : tag(_('Не в сети'), 'bad'))
 				]),
 				E('div', { 'class': 'fm350-hero-desc' }, [
 					noModem
-						? _('无模组待机中：已暂停拨号、路由守卫与自愈巡检，插入模组后自动恢复')
+						? _('Ожидание без модема: подключение, контроль маршрутов и проверки самовосстановления приостановлены; после подключения модема работа возобновится автоматически')
 						: portMismatch
-							? _('检测到 Fibocom 串口但当前配置的 AT 口不可用：仅执行端口看护与自动改选')
-							: _('固件版本：') + v(info.firmware, '-') + ' · ' + _('PCIe/USB 实时通道正常运行')
+							? _('Обнаружены порты Fibocom, но настроенный AT-порт недоступен: выполняются только контроль порта и автовыбор')
+							: _('Версия прошивки: ') + v(info.firmware, '-') + ' · ' + _('канал PCIe/USB работает штатно')
 				])
 			]),
 			E('div', { 'class': 'fm350-hero-action' }, [
@@ -792,7 +794,7 @@ return view.extend({
 					'click': ui.createHandlerFn(self, function(ev) { ev.preventDefault(); location.reload(); })
 				}, [
 					SVG_ICONS.refresh(),
-					_('刷新数据')
+					_('Обновить данные')
 				])
 			])
 		]));
@@ -800,19 +802,19 @@ return view.extend({
 		if (loading === true) {
 			nodes.push(E('div', { 'class': 'fm350-loading-hint' }, [
 				E('span', { 'class': 'fm350-loading-spin' }),
-				_('正在从模组读取实时数据…（AT 通道为串行独占采集，通常需要数秒）')
+				_('Чтение данных из модема в реальном времени… (AT-канал опрашивается последовательно и монопольно, обычно это занимает несколько секунд)')
 			]));
 		}
 
 		if (standby) {
 			var standbyRows = [
-				E('strong', {}, noModem ? _('未检测到 FM350 模组') : _('AT 口不可用')),
+				E('strong', {}, noModem ? _('Модем FM350 не обнаружен') : _('AT-порт недоступен')),
 				E('br'),
 				E('span', {}, noModem
-					? _('插件已进入无模组待机：跳过 AT 轮询、拨号、路由守卫、数据面自愈与公网探测，不修改宿主网络配置；LuCI 请求会立即返回，不会阻塞管理页面。')
-					: _('检测到 Fibocom 串口，但配置的 AT 口不可用；插件仅执行端口看护与自动改选，暂停拨号与网络巡检。')),
+					? _('Плагин перешёл в режим ожидания без модема: опрос AT, подключение, контроль маршрутов, самовосстановление канала данных и проверка публичной сети пропускаются, сетевая конфигурация хоста не изменяется; запросы LuCI возвращаются сразу и не блокируют страницу управления.')
+					: _('Обнаружены порты Fibocom, но настроенный AT-порт недоступен; плагин выполняет только контроль порта и автовыбор, подключение и сетевые проверки приостановлены.')),
 				E('br'),
-				E('span', {}, _('当前配置 AT 口：') + v(st.at_port, '-')),
+				E('span', {}, _('Настроен AT-порт: ') + v(st.at_port, '-')),
 				st.reason ? E('div', { 'style': 'margin-top: 8px;' }, [ E('code', {}, st.reason) ]) : ''
 			];
 			nodes.push(E('div', {
@@ -830,8 +832,8 @@ return view.extend({
 				cause === 'bad-shape' || cause === 'timeout' || cause === 'backend' ||
 				cause === 'circuit-open' || cause === 'not-listening');
 			var tip = transient
-				? _('模组状态暂不可用（无卡、未就绪或后端正在采集）。该状态会自动恢复，无需操作。')
-				: _('未能从后端 fm350d 取到状态。请确认服务已启动，且 AT 口未被其它进程占用。');
+				? _('Состояние модема временно недоступно (нет SIM, не готов или бэкенд выполняет опрос). Оно восстановится автоматически, действий не требуется.')
+				: _('Не удалось получить состояние от бэкенда fm350d. Убедитесь, что служба запущена и AT-порт не занят другим процессом.');
 			nodes.push(E('div', {
 				'class': transient ? 'fm350-soft-hint' : 'alert-message warning',
 				'style': 'margin-bottom: 20px;'
@@ -843,116 +845,116 @@ return view.extend({
 		}
 
 		/* ---------------- 一、网络概览 ---------------- */
-		nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.radar(), _('网络概览') ]));
+		nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.radar(), _('Обзор сети') ]));
 		nodes.push(E('div', { 'class': 'fm350-grid fm350-grid-wide' }, [
-			card(_('综合信号 (SIGNAL)'),
+			card(_('Общий сигнал (SIGNAL)'),
 				[ signalBars(sig.overall_level || 0),
-				  v(sig.overall != null ? fmt1(sig.overall) + ' / 100' : null, _('未知')),
+				  v(sig.overall != null ? fmt1(sig.overall) + ' / 100' : null, _('Неизвестно')),
 				  sig.overall_grade ? tag(sig.overall_grade, overallKind(sig.overall)) : '' ],
 				(sig.overall_used && sig.overall_used.length)
-					? _('由 ') + sig.overall_used.join(' + ') + _(' 加权计算')
-					: _('缺少可用指标，未计算'),
+					? _('Взвешенная оценка: ') + sig.overall_used.join(' + ')
+					: _('Недостаточно данных для расчёта'),
 				'radar'),
 
-			card(_('运营商'), operatorText(sig), v(sig.reg_state, _('未知')), 'tower'),
+			card(_('Оператор'), operatorText(sig), v(sig.reg_state, _('Неизвестно')), 'tower'),
 
-			card(_('网络类型'),
-				v(sig.rat, _('未知')),
+			card(_('Тип сети'),
+				v(sig.rat, _('Неизвестно')),
 				joinParts([
-					sig.band ? _('频段 ') + sig.band : '',
-					sig.bandwidth ? _('带宽档位 ') + sig.bandwidth : ''
+					sig.band ? _('Диапазон ') + sig.band : '',
+					sig.bandwidth ? _('Ширина канала ') + sig.bandwidth : ''
 				]),
 				'tower'),
 
-			card(_('信号强度 (RSRP)'),
+			card(_('Уровень сигнала (RSRP)'),
 				[ signalBars(level),
-				  v(sig.rsrp != null ? sig.rsrp + ' dBm' : null, _('未知')) ],
+				  v(sig.rsrp != null ? sig.rsrp + ' dBm' : null, _('Неизвестно')) ],
 				joinParts([
 					sig.rssi_dbm != null ? 'RSSI ' + sig.rssi_dbm + ' dBm' : '',
 					'CSQ ' + v(sig.csq)
 				])),
 
-			card(_('信号质量 (RSRQ)'),
-				[ v(sig.rsrq != null ? fmt1(sig.rsrq) + ' dB' : null, _('未知')),
+			card(_('Качество сигнала (RSRQ)'),
+				[ v(sig.rsrq != null ? fmt1(sig.rsrq) + ' dB' : null, _('Неизвестно')),
 				  sig.rsrq_grade ? tag(sig.rsrq_grade, rsrqKind(sig.rsrq)) : '' ],
-				_('优 ≥ -10 dB，良 ≥ -15 dB，中 ≥ -19.5 dB')),
+				_('Отл. ≥ -10 dB, хор. ≥ -15 dB, сред. ≥ -19.5 dB')),
 
-			card(_('信噪比 (SINR)'),
-				v(sig.sinr != null ? fmt1(sig.sinr) + ' dB' : null, _('未知')),
+			card(_('Сигнал/шум (SINR)'),
+				v(sig.sinr != null ? fmt1(sig.sinr) + ' dB' : null, _('Неизвестно')),
 				joinParts([
-					gText ? _('等级 ') + gText : '',
-					_('优 ≥ 20 dB，良 ≥ 13 dB')
+					gText ? _('Оценка ') + gText : '',
+					_('Отл. ≥ 20 dB, хор. ≥ 13 dB')
 				])),
 
-			card(_('服务小区'),
-				sig.pci ? 'PCI ' + sig.pci : _('未知'),
+			card(_('Обслуживающая сота'),
+				sig.pci ? 'PCI ' + sig.pci : _('Неизвестно'),
 				joinParts([
 					sig.arfcn ? 'ARFCN ' + sig.arfcn : '',
 					sig.lac ? 'TAC ' + sig.lac : '',
 					sig.cid ? 'CID ' + sig.cid : ''
 				])),
 
-			card(_('模组温度'),
+			card(_('Температура модема'),
 				temp ? v(temp.modem != null ? fmt1(temp.modem) + ' ℃'
-					: (temp.peak != null ? fmt1(temp.peak) + ' ℃' : null), _('未知')) : _('未知'),
+					: (temp.peak != null ? fmt1(temp.peak) + ' ℃' : null), _('Неизвестно')) : _('Неизвестно'),
 				temp ? joinParts([
-					temp.soc_max != null ? _('SoC 峰值 ') + fmt1(temp.soc_max) + ' ℃' : '',
-					temp.peak != null ? _('全片最高 ') + fmt1(temp.peak) + ' ℃' : '',
-					sensors.length ? sensors.length + _(' 路有效传感器') : ''
+					temp.soc_max != null ? _('Пик SoC ') + fmt1(temp.soc_max) + ' ℃' : '',
+					temp.peak != null ? _('Максимум на кристалле ') + fmt1(temp.peak) + ' ℃' : '',
+					sensors.length ? _('Активных датчиков: ') + sensors.length : ''
 				]) : '',
 				'thermometer')
 		]));
 
 		/* ---------------- 二、连接与接口 ---------------- */
-		nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.chip(), _('连接与接口') ]));
+		nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.chip(), _('Подключение и интерфейсы') ]));
 		nodes.push(E('div', { 'class': 'fm350-grid' }, [
-			card(_('模组型号'),
-				v(info.model, _('未知')),
+			card(_('Модель модема'),
+				v(info.model, _('Неизвестно')),
 				joinParts([ info.manufacturer, info.firmware ]),
 				'chip'),
 
-			card(_('AT 通道'),
-				[ dot(st && st.at_ready), v(st && st.at_ready ? _('就绪') : _('不可用')) ],
+			card(_('AT-канал'),
+				[ dot(st && st.at_ready), v(st && st.at_ready ? _('Готов') : _('Недоступен')) ],
 				v(st ? st.at_port : '', '')),
 
-			card(_('PDP 上下文'),
+			card(_('Контекст PDP'),
 				[ dot(pdpActive), pdpStatus ],
 				_('APN ') + v(pdp.apn) + ' · ' + v(pdp.pdp_type, '')),
 
-			card(_('IPv4 地址'), v(pdpActive ? pdp.ipv4 : null, pdpActive ? _('未分配') : _('未连接')),
+			card(_('IPv4-адрес'), v(pdpActive ? pdp.ipv4 : null, pdpActive ? _('Не назначен') : _('Не подключено')),
 				pdpActive ? v(pdp.ipv6, '') : '', 'ethernet'),
-			card(_('DNS 服务器'), (pdpActive && pdp.dns && pdp.dns.length) ? pdp.dns.join(', ') : '-', _('来自模组 PDP 状态'))
+			card(_('DNS-серверы'), (pdpActive && pdp.dns && pdp.dns.length) ? pdp.dns.join(', ') : '-', _('По состоянию PDP модема'))
 		]));
 
 		/* ---------------- 三、信号细节 ---------------- */
-		nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.tower(), _('信号细节') ]));
+		nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.tower(), _('Детали сигнала') ]));
 		nodes.push(E('div', { 'class': 'fm350-table-card' }, [
 			E('table', {}, [
 				E('tbody', {}, [
-					row(_('运营商'), operatorText(sig)),
-					row(_('网络类型'), sig.rat),
-					row(_('注册状态'), sig.reg_state),
-					row(_('频段'), sig.band),
-					row(_('频段来源'), sig.band_source),
-					row(_('带宽档位'), sig.bandwidth),
+					row(_('Оператор'), operatorText(sig)),
+					row(_('Тип сети'), sig.rat),
+					row(_('Состояние регистрации'), sig.reg_state),
+					row(_('Диапазон'), sig.band),
+					row(_('Источник диапазона'), sig.band_source),
+					row(_('Ширина канала'), sig.bandwidth),
 					row('RSRP', sig.rsrp != null ? sig.rsrp + ' dBm' : null),
 					row('RSRQ', sig.rsrq != null ? fmt1(sig.rsrq) + ' dB' : null),
-					row(_('RSRQ 质量等级'), sig.rsrq_grade),
+					row(_('Оценка RSRQ'), sig.rsrq_grade),
 					row('SINR', sig.sinr != null ? fmt1(sig.sinr) + ' dB' : null),
-					row(_('信号等级'), gText ? gText + '（' + (g === 'good' ? 'SINR ≥ 20 dB' : g === 'ok' ? 'SINR ≥ 13 dB' : g === 'mid' ? 'SINR ≥ 0 dB' : 'SINR < 0 dB') + '）' : null),
-					row(_('综合信号'), sig.overall != null
-						? fmt1(sig.overall) + ' / 100（' + v(sig.overall_grade, '') + _('，权重 SINR 0.40 / RSRP 0.35 / RSRQ 0.25') + '）'
+					row(_('Оценка сигнала'), gText ? gText + ' (' + (g === 'good' ? 'SINR ≥ 20 dB' : g === 'ok' ? 'SINR ≥ 13 dB' : g === 'mid' ? 'SINR ≥ 0 dB' : 'SINR < 0 dB') + ')' : null),
+					row(_('Общий сигнал'), sig.overall != null
+						? fmt1(sig.overall) + ' / 100 (' + v(sig.overall_grade, '') + _(', веса SINR 0.40 / RSRP 0.35 / RSRQ 0.25') + ')'
 						: null),
-					row(_('综合信号构成'), (sig.overall_used && sig.overall_used.length) ? sig.overall_used.join(' + ') : null),
+					row(_('Состав общего сигнала'), (sig.overall_used && sig.overall_used.length) ? sig.overall_used.join(' + ') : null),
 					row('RSSI', sig.rssi_dbm != null ? sig.rssi_dbm + ' dBm' : null),
-					row('CSQ', sig.csq != null ? sig.csq + (parseInt(sig.csq) >= 99 ? _('（模组不支持）') : '') : null),
-					row('BER', sig.ber != null ? sig.ber + (parseInt(sig.ber) >= 99 ? _('（不可用）') : '') : null),
+					row('CSQ', sig.csq != null ? sig.csq + (parseInt(sig.csq) >= 99 ? _(' (не поддерживается модемом)') : '') : null),
+					row('BER', sig.ber != null ? sig.ber + (parseInt(sig.ber) >= 99 ? _(' (недоступно)') : '') : null),
 					row('PCI', sig.pci),
 					row('ARFCN', sig.arfcn),
 					row(_('LAC / TAC'), sig.lac),
-					row(_('小区 ID'), sig.cid),
-					row(_('载波聚合'), (sig.ca && sig.ca.length) ? sig.ca.join(' / ') : null),
-					row(_('信号来源'), sig.source)
+					row(_('ID соты'), sig.cid),
+					row(_('Агрегация несущих'), (sig.ca && sig.ca.length) ? sig.ca.join(' / ') : null),
+					row(_('Источник сигнала'), sig.source)
 				])
 			])
 		]));
@@ -961,8 +963,8 @@ return view.extend({
 		if (temp && sensors.length) {
 			nodes.push(E('div', { 'class': 'fm350-section-title' }, [
 				SVG_ICONS.thermometer(),
-				_('温度传感器矩阵'),
-				E('span', { 'class': 'fm350-pill-tag' }, sensors.length + _(' 路传感器工作在线'))
+				_('Матрица датчиков температуры'),
+				E('span', { 'class': 'fm350-pill-tag' }, _('Активных датчиков: ') + sensors.length)
 			]));
 
 			// 统计计算
@@ -984,10 +986,10 @@ return view.extend({
 			var overallLevel = getTempLevel(peakVal != null ? peakVal : 45);
 
 			var levelLabelMap = {
-				'cool': _('低温良好'),
-				'normal': _('运行平稳'),
-				'warm': _('轻微发热'),
-				'hot': _('高温告警')
+				'cool': _('Прохладно'),
+				'normal': _('В норме'),
+				'warm': _('Небольшой нагрев'),
+				'hot': _('Перегрев')
 			};
 
 			/* 1. 毛玻璃温控总览看板 */
@@ -995,7 +997,7 @@ return view.extend({
 				E('div', { 'class': 'fm350-thermal-left' }, [
 					E('div', { 'class': 'fm350-thermo-badge level-' + overallLevel }, SVG_ICONS.thermometer()),
 					E('div', { 'class': 'fm350-thermal-main-stat' }, [
-						E('div', { 'class': 'fm350-thermal-main-label' }, _('全片最高传感器温度')),
+						E('div', { 'class': 'fm350-thermal-main-label' }, _('Максимальная температура датчиков')),
 						E('div', { 'class': 'fm350-thermal-main-val' }, [
 							peakVal != null ? fmt1(peakVal) : '-',
 							E('small', {}, '℃'),
@@ -1005,15 +1007,15 @@ return view.extend({
 				]),
 				E('div', { 'class': 'fm350-thermal-right-metrics' }, [
 					E('div', { 'class': 'fm350-thermal-metric-item' }, [
-						E('div', { 'class': 'fm350-thermal-metric-k' }, _('最高温度源')),
+						E('div', { 'class': 'fm350-thermal-metric-k' }, _('Источник максимальной температуры')),
 						E('div', { 'class': 'fm350-thermal-metric-v' }, peakMeta ? peakMeta.name : _('SoC/PA'))
 					]),
 					E('div', { 'class': 'fm350-thermal-metric-item' }, [
-						E('div', { 'class': 'fm350-thermal-metric-k' }, _('全片平均温')),
+						E('div', { 'class': 'fm350-thermal-metric-k' }, _('Средняя по кристаллу')),
 						E('div', { 'class': 'fm350-thermal-metric-v' }, avgVal != null ? fmt1(avgVal) + ' ℃' : '-')
 					]),
 					temp.soc_max != null ? E('div', { 'class': 'fm350-thermal-metric-item' }, [
-						E('div', { 'class': 'fm350-thermal-metric-k' }, _('SoC 核心峰值')),
+						E('div', { 'class': 'fm350-thermal-metric-k' }, _('Пик ядра SoC')),
 						E('div', { 'class': 'fm350-thermal-metric-v' }, fmt1(temp.soc_max) + ' ℃')
 					]) : ''
 				])
@@ -1042,7 +1044,7 @@ return view.extend({
 							E('span', { 'class': 'fm350-sensor-id' }, '#' + id),
 							E('span', { 'class': 'fm350-sensor-name' }, meta.name)
 						]),
-						hot ? E('span', { 'class': 'fm350-peak-badge' }, _('峰值 PEAK')) : ''
+						hot ? E('span', { 'class': 'fm350-peak-badge' }, _('Пик PEAK')) : ''
 					]),
 					E('div', { 'class': 'fm350-sensor-temp-box' }, [
 						E('span', { 'class': 'fm350-sensor-val' }, [
@@ -1064,45 +1066,45 @@ return view.extend({
 		}
 
 		/* ---------------- 五、识别信息 ---------------- */
-		nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.chip(), _('识别信息') ]));
+		nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.chip(), _('Идентификация') ]));
 		nodes.push(E('div', { 'class': 'fm350-table-card' }, [
 			E('table', {}, [
 				E('tbody', {}, [
 					row('IMEI', info.imei),
-					row(_('序列号'), info.serial),
+					row(_('Серийный номер'), info.serial),
 					row('IMSI', info.imsi),
 					row('ICCID', info.iccid),
-					row(_('USB 模式'), info.usb_mode),
-					row(_('SIM 卡槽'), simSlotText(info.sim_slot)),
-					row(_('短信中心'), info.sms_center)
+					row(_('Режим USB'), info.usb_mode),
+					row(_('Слот SIM'), simSlotText(info.sim_slot)),
+					row(_('Центр SMS'), info.sms_center)
 				])
 			])
 		]));
 
 		/* ---------------- 六、网络接口 ---------------- */
 		if (net) {
-			nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.ethernet(), _('网络接口') ]));
+			nodes.push(E('div', { 'class': 'fm350-section-title' }, [ SVG_ICONS.ethernet(), _('Сетевые интерфейсы') ]));
 			nodes.push(E('div', { 'class': 'fm350-table-card' }, [
 				E('table', {}, [
 					E('tbody', {}, [
-						row(_('IPv4 接口'), net.iface),
-						row(_('IPv6 接口'), net.iface_v6),
-						row(_('物理网卡'), net.dev),
-						row(_('PDP IPv4 地址'), pdpHasIpv4 ? pdp.ipv4 : null),
-						row(_('PDP IPv6 地址'), pdpHasIpv6 ? pdp.ipv6 : null),
+						row(_('Интерфейс IPv4'), net.iface),
+						row(_('Интерфейс IPv6'), net.iface_v6),
+						row(_('Физический сетевой интерфейс'), net.dev),
+						row(_('IPv4-адрес PDP'), pdpHasIpv4 ? pdp.ipv4 : null),
+						row(_('IPv6-адрес PDP'), pdpHasIpv6 ? pdp.ipv6 : null),
 						/* 观测主机侧默认路由是否就位（v4/v6 分开看），并结合模组 PDP
 						   状态与内核接口/路由快照给出链路就绪结论。 */
-						row(_('默认路由 IPv4'), pdpHasIpv4 && net.default4 != null ? (net.default4 ? _('已就位') : _('未就位')) : null),
+						row(_('Маршрут по умолчанию IPv4'), pdpHasIpv4 && net.default4 != null ? (net.default4 ? _('Установлен') : _('Не установлен')) : null),
 						(pdpHasIpv6 && net.ipv6 && net.ipv6.length)
-							? row(_('默认路由 IPv6'), net.default6 != null ? (net.default6 ? _('已就位') : _('未就位')) : null)
+							? row(_('Маршрут по умолчанию IPv6'), net.default6 != null ? (net.default6 ? _('Установлен') : _('Не установлен')) : null)
 							: null,
 						row(_('PDP DNS'), (pdpActive && pdp.dns && pdp.dns.length) ? pdp.dns.join(', ') : null),
-						row(_('接口路由'), ((pdpHasIpv4 || pdpHasIpv6) && net.routes && net.routes.length) ? net.routes.join('  |  ') : null),
-						row(_('接口状态'), net.up ? _('已启用') : _('未启用')),
-						row(_('链路就绪'), (pdpActive && net.up &&
+						row(_('Маршруты интерфейса'), ((pdpHasIpv4 || pdpHasIpv6) && net.routes && net.routes.length) ? net.routes.join('  |  ') : null),
+						row(_('Состояние интерфейса'), net.up ? _('Включён') : _('Не включён')),
+						row(_('Канал готов'), (pdpActive && net.up &&
 							((pdpHasIpv4 && net.default4) ||
 								(pdpHasIpv6 && net.ipv6 && net.ipv6.length && net.default6)))
-							? _('是') : _('否'))
+							? _('Да') : _('Нет'))
 					])
 				])
 			]));
@@ -1110,20 +1112,20 @@ return view.extend({
 
 		/* 底部半透明提示卡 */
 		nodes.push(E('details', { 'class': 'fm350-footer-note' }, [
-			E('summary', { 'class': 'fm350-footer-summary' }, _('数据说明与口径（点击展开）')),
+			E('summary', { 'class': 'fm350-footer-summary' }, _('Пояснения к данным (нажмите, чтобы развернуть)')),
 			E('div', { 'class': 'fm350-footer-body' }, [
-			_('本页所有数值均为模组实时上报，未取到的项显示 “-”。'),
-			_('「频段」与「带宽档位」会把模组上报的原始编码解码为频段名与带宽值；'),
-			_('频段未上报时按 ARFCN 推算，两种情况均由「频段来源」标注；'),
-			_('「运营商」名称来自插件内置 MCC/MNC 表，数字码为模组上报值。'),
+			_('Все значения на этой странице поступают от модема в реальном времени; если значение получить не удалось, показывается «-».'),
+			_('«Диапазон» и «Ширина канала» — это декодированные из исходных кодов, сообщённых модемом, названия диапазонов и значения ширины канала; '),
+			_('если модем не сообщил диапазон, он рассчитывается по ARFCN; в обоих случаях источник указан в строке «Источник диапазона»; '),
+			_('название «Оператора» берётся из встроенной в плагин таблицы MCC/MNC, цифровой код — как сообщил модем.'),
 			E('br'),
-			_('「RSRQ 质量等级」「信号等级」「综合信号（SIGNAL）」均为派生值：'),
-			_('综合信号由 RSRP / RSRQ / SINR 归一化到 0..100 后按'),
-			_('SINR 0.40 / RSRP 0.35 / RSRQ 0.25 加权平均（仅对已取到的指标计算，'),
-			_('并按可用权重重新归一化），得分构成见「信号细节」表，不参与任何链路判定。'),
+			_('«Оценка RSRQ», «Оценка сигнала» и «Общий сигнал (SIGNAL)» — производные значения: '),
+			_('общий сигнал получается нормированием RSRP / RSRQ / SINR к 0..100 и '),
+			_('взвешиванием SINR 0.40 / RSRP 0.35 / RSRQ 0.25 (только по полученным показателям, '),
+			_('с перенормировкой по доступным весам); состав оценки см. в таблице «Детали сигнала»; в решениях о состоянии канала он не участвует.'),
 			E('br'),
-			_('IMEI 与序列号在此页为只读展示。写入需在「服务设置」页显式开启开关并二次确认，'),
-			_('后端会在写入前自动备份原值到 /etc/fm350/imei.backup。')
+			_('IMEI и серийный номер на этой странице доступны только для чтения. Для записи нужно явно включить разрешение на странице «Настройки службы» и подтвердить действие, '),
+			_('перед записью бэкенд автоматически сохранит прежнее значение в /etc/fm350/imei.backup.')
 		])
 	]));
 
@@ -1142,7 +1144,7 @@ return view.extend({
 		}).catch(function(e) {
 			var hint = host.querySelector('.fm350-loading-hint');
 			if (hint)
-				hint.textContent = _('读取实时数据失败：') + e;
+				hint.textContent = _('Ошибка чтения данных реального времени: ') + e;
 		});
 
 		return host;

@@ -135,7 +135,7 @@ pub fn set_sms_center(at: &AtHandle, cfg: &Config, number: &str) -> AtResult<Str
     let digits = n.strip_prefix('+').unwrap_or(n);
     if digits.is_empty() || digits.len() > 20 || !digits.bytes().all(|b| b.is_ascii_digit()) {
         return Err(format!(
-            "短信中心号码『{}』非法：只允许可选的前导 + 与 1-20 位数字",
+            "Недопустимый номер центра SMS «{}»: допускается необязательный ведущий + и 1–20 цифр",
             number
         ));
     }

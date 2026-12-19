@@ -59,12 +59,12 @@ pub fn block_reason(cmd: &str) -> String {
     let shown = cmd.trim().replace('\r', "\\r").replace('\n', "\\n");
     if cmd.contains(['\r', '\n']) {
         return format!(
-            "已拒绝执行多行 AT 指令 `{}`：其中包含 IMEI / 串号写入指令，已被安全策略拦截（只读查询不受影响）",
+            "Отклонена многострочная команда AT `{}`: она содержит команду записи IMEI / серийного номера, заблокированную политикой безопасности (на команды чтения не влияет)",
             shown
         );
     }
     format!(
-        "已拒绝执行 `{}`：IMEI / 串号写入指令被安全策略拦截（只读查询不受影响）",
+        "Отклонена команда `{}`: запись IMEI / серийного номера заблокирована политикой безопасности (на команды чтения не влияет)",
         shown
     )
 }
@@ -149,7 +149,7 @@ mod tests {
     #[test]
     fn block_reason_escapes_control_characters() {
         let reason = block_reason("AT\r\nAT+EGMR=1,7,\"x\"");
-        assert!(reason.contains("多行"));
+        assert!(reason.contains("многострочная"));
         assert!(reason.contains("\\r\\n"));
         assert!(!reason.contains('\r'));
         assert!(!reason.contains('\n'));

@@ -160,7 +160,7 @@ pub fn csq_to_dbm(csq: u32) -> Option<i32> {
 /// GTCCINFO 的 `<rat>` 转文字（0 无效 / 2 WCDMA / 4 LTE / 9 NR）。
 pub fn cell_rat_text(rat: &str) -> &'static str {
     match rat {
-        "0" => "无网络",
+        "0" => "Нет сети",
         "2" => "WCDMA (3G)",
         "4" => "LTE (4G)",
         "9" => "5G NR",
@@ -171,21 +171,21 @@ pub fn cell_rat_text(rat: &str) -> &'static str {
 /// 注册状态码转文字（3GPP TS 27.007；手册 §11.1.5 的 `<stat>` 完整枚举了 0..10）。
 pub fn reg_text(state: &str) -> &'static str {
     match state {
-        "0" => "未注册",
-        "1" => "已注册（归属网络）",
-        "2" => "搜索中",
-        "3" => "注册被拒绝",
-        "4" => "未知",
-        "5" => "已注册（漫游）",
+        "0" => "Не зарегистрирован",
+        "1" => "Зарегистрирован (домашняя сеть)",
+        "2" => "Поиск сети",
+        "3" => "Регистрация отклонена",
+        "4" => "Неизвестно",
+        "5" => "Зарегистрирован (роуминг)",
         // 手册 §11.1.5 还定义了 6..10，旧实现全部落到「未知」。
         // 其中 8（仅紧急承载服务已附着）在排障上很有意义：它说明模组
         // 已经附着但拿不到普通业务，与「未注册」是完全不同的故障方向。
-        "6" => "已注册（仅短信，归属网络）",
-        "7" => "已注册（仅短信，漫游）",
-        "8" => "仅紧急承载服务已附着",
-        "9" => "已注册（不首选 CSFB，归属网络）",
-        "10" => "已注册（不首选 CSFB，漫游）",
-        _ => "未知",
+        "6" => "Зарегистрирован (только SMS, домашняя сеть)",
+        "7" => "Зарегистрирован (только SMS, роуминг)",
+        "8" => "Только экстренные вызовы (ограниченный сервис)",
+        "9" => "Зарегистрирован (CSFB не предпочтителен, домашняя сеть)",
+        "10" => "Зарегистрирован (CSFB не предпочтителен, роуминг)",
+        _ => "Неизвестно",
     }
 }
 
@@ -206,7 +206,7 @@ pub fn act_text(act: &str) -> &'static str {
         "11" => "NR (5G)",
         "12" => "NG-RAN",
         "13" => "NR (5G) + E-UTRA",
-        _ => "未知",
+        _ => "Неизвестно",
     }
 }
 
@@ -221,13 +221,13 @@ fn score_linear(v: f64, lo: f64, hi: f64) -> f64 {
 /// 一般不高于 -10 dB 视为优、-10 ~ -15 dB 为良、-15 ~ -19.5 dB 为中。
 pub fn rsrq_grade_text(rsrq: f64) -> &'static str {
     if rsrq >= -10.0 {
-        "优"
+        "Отл."
     } else if rsrq >= -15.0 {
-        "良"
+        "Хор."
     } else if rsrq >= -19.5 {
-        "中"
+        "Сред."
     } else {
-        "差"
+        "Плох."
     }
 }
 
@@ -288,13 +288,13 @@ pub fn overall_level(score: f64) -> u32 {
 /// 综合信号得分 → 文字等级。
 pub fn overall_grade_text(score: f64) -> &'static str {
     if score >= 75.0 {
-        "优"
+        "Отл."
     } else if score >= 50.0 {
-        "良"
+        "Хор."
     } else if score >= 25.0 {
-        "中"
+        "Сред."
     } else {
-        "差"
+        "Плох."
     }
 }
 
@@ -478,11 +478,11 @@ pub fn signal(at: &AtHandle, cfg: &Config) -> Signal {
             match decoded {
                 Some(name) => {
                     s.band = name;
-                    s.band_source = "模组上报".to_string();
+                    s.band_source = "Сообщено модемом".to_string();
                 }
                 None => {
                     s.band = raw_band.clone();
-                    s.band_source = "模组上报（编码未识别）".to_string();
+                    s.band_source = "Сообщено модемом (код не распознан)".to_string();
                 }
             }
         }
@@ -536,7 +536,7 @@ pub fn signal(at: &AtHandle, cfg: &Config) -> Signal {
             s.rsrp = ci(2).and_then(rscp_dbm);
             s.rsrq = ci(3).and_then(ecno_db);
             if s.rsrp.is_some() {
-                s.source = "AT+CESQ (WCDMA, 值为 RSCP/Ec-Io)".to_string();
+                s.source = "AT+CESQ (WCDMA, значения — RSCP/Ec-Io)".to_string();
             }
         }
         _ => {
@@ -545,7 +545,7 @@ pub fn signal(at: &AtHandle, cfg: &Config) -> Signal {
             s.rsrp = ci(5).and_then(lte_rsrp_dbm);
             s.rsrq = ci(4).and_then(lte_rsrq_db);
             if s.rsrp.is_some() {
-                s.source = "AT+CESQ (未知制式，按 LTE 解析)".to_string();
+                s.source = "AT+CESQ (неизвестный режим, разобрано как LTE)".to_string();
             }
         }
     }
@@ -562,7 +562,7 @@ pub fn signal(at: &AtHandle, cfg: &Config) -> Signal {
             };
             if let Some(b) = derived {
                 s.band = b.to_string();
-                s.band_source = "由 ARFCN 推算（模组未上报）".to_string();
+                s.band_source = "Расчёт по ARFCN (модем не сообщил)".to_string();
             }
         }
     }
@@ -661,7 +661,7 @@ mod tests {
         assert_eq!(cell_rat_text("9"), "5G NR");
         assert_eq!(cell_rat_text("4"), "LTE (4G)");
         assert_eq!(cell_rat_text("2"), "WCDMA (3G)");
-        assert_eq!(cell_rat_text("0"), "无网络");
+        assert_eq!(cell_rat_text("0"), "Нет сети");
         assert_eq!(cell_rat_text("99"), "");
     }
 
@@ -683,7 +683,7 @@ mod tests {
         assert_eq!(used, vec!["RSRP", "RSRQ", "SINR"]);
         assert!((score - 63.1).abs() < 0.05, "score = {}", score);
         assert_eq!(overall_level(score), 4);
-        assert_eq!(overall_grade_text(score), "良");
+        assert_eq!(overall_grade_text(score), "Хор.");
     }
 
     #[test]
@@ -712,13 +712,13 @@ mod tests {
 
     #[test]
     fn rsrq_grade_thresholds() {
-        assert_eq!(rsrq_grade_text(-9.0), "优");
-        assert_eq!(rsrq_grade_text(-10.0), "优");
-        assert_eq!(rsrq_grade_text(-12.0), "良");
-        assert_eq!(rsrq_grade_text(-15.0), "良");
-        assert_eq!(rsrq_grade_text(-18.0), "中");
-        assert_eq!(rsrq_grade_text(-19.5), "中");
-        assert_eq!(rsrq_grade_text(-20.0), "差");
+        assert_eq!(rsrq_grade_text(-9.0), "Отл.");
+        assert_eq!(rsrq_grade_text(-10.0), "Отл.");
+        assert_eq!(rsrq_grade_text(-12.0), "Хор.");
+        assert_eq!(rsrq_grade_text(-15.0), "Хор.");
+        assert_eq!(rsrq_grade_text(-18.0), "Сред.");
+        assert_eq!(rsrq_grade_text(-19.5), "Сред.");
+        assert_eq!(rsrq_grade_text(-20.0), "Плох.");
     }
 
     #[test]

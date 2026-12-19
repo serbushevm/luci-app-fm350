@@ -403,7 +403,7 @@ pub fn apply_after_dial(
     modem_mask: &str,
 ) -> Result<NetStatus, String> {
     if ipv4.is_empty() && ipv6.is_empty() {
-        return Err("缺少 IPv4/IPv6 地址，无法配置接口".to_string());
+        return Err("Нет адресов IPv4/IPv6, настройка интерфейса невозможна".to_string());
     }
     ensure_iface(cfg, ipv4, ipv6, dns, modem_gw, modem_mask)?;
 
@@ -424,7 +424,7 @@ pub fn apply_after_dial(
     }
     if !(ok_v4(&last) && ok_v6(&last)) {
         return Err(format!(
-            "接口 {} 未在 3 s 内取得期望地址（v4 期望 {:?}，实际 {:?}；v6 期望 {:?}，实际 {:?}；网卡 {}）",
+            "Интерфейс {} не получил ожидаемый адрес за 3 с (v4 ожидалось {:?}, фактически {:?}; v6 ожидалось {:?}, фактически {:?}; интерфейс {})",
             cfg.iface,
             ipv4,
             last.ipv4,

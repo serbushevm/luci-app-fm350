@@ -29,44 +29,45 @@ use crate::{daemon, imei, modem, net, rpc, sms};
 const DAEMON_CONNECT_TIMEOUT: Duration = Duration::from_millis(500);
 
 pub const USAGE: &str = "\
-fm350d —— FM350 模组后端守护与命令行工具
+fm350d — демон бэкенда и командная строка для модема FM350
 
-用法:
-  fm350d daemon                       以守护模式运行（监听 127.0.0.1 的 JSON API）
-  fm350d status                       综合状态（信息 + 信号 + PDP + 温度）
-  fm350d info                         模组信息（厂商/型号/固件/IMEI/IMSI/ICCID）
-  fm350d signal                       信号与注册状态
-  fm350d pdp                          PDP 上下文状态
-  fm350d net                          网络接口状态
-  fm350d ports [--no-probe]           枚举候选 AT 端口与占用状态
-  fm350d cell                         邻区与载波聚合信息
-  fm350d lock                         当前锁定状态（频段/小区）
-  fm350d lock-band <参数...>          锁频段，如 14 / 2 / 20 / 20,6,3,5078
-  fm350d lock-cell <参数...>          锁小区，如 1,11,0,627264,280,3 / 0 取消
-  fm350d dial                         拨号并配置网络接口
-  fm350d hangup                       断开并拆除接口
-  fm350d at <命令>                    透传 AT 指令（IMEI 写入类被拦截）
-  fm350d sms list                     短信列表
-  fm350d sms send <号码> <内容>       发送短信
-  fm350d sms delete <序号>            删除短信
-  fm350d sms storage [ME|SM]          查询/设置短信存储
-  fm350d smsc [号码]                  查询/设置短信中心
-  fm350d imei read                    读取 IMEI（只读）
-  fm350d imei backup                  备份当前 IMEI 到 /etc/fm350/imei.backup
-  fm350d imei write <15位> --confirm  写入/更换 IMEI（需先开启 imei_write）
-  fm350d rat [顺序]                   查询/设置制式优先级，如 NR:LTE:WCDMA
-  fm350d sim <0|1>                    切换 SIM 卡槽
-  fm350d cfun <0|1>                   飞行模式 / 在线模式
-  fm350d usbmode <模式>               设置 USB 模式（40 = RNDIS+AT）
-  fm350d reboot                       重启模组
-  fm350d sshfwd                       SSH 转发状态（经 daemon 巡检快照）
-  fm350d modexec <adb|ssh> <命令>     经 ADB/SSH 通道向模组下发 shell 命令
-  fm350d sshbootstrap                 经 ADB 注入 router 公钥到模组 dropbear
-  fm350d config                       输出当前配置 JSON
-  fm350d set <键> <值>                写入配置项
+Использование:
+  fm350d daemon                          работа в режиме демона (JSON API на 127.0.0.1)
+  fm350d status                          общее состояние (информация + сигнал + PDP + температура)
+  fm350d info                            информация о модеме (производитель/модель/прошивка/IMEI/IMSI/ICCID)
+  fm350d signal                          сигнал и состояние регистрации
+  fm350d pdp                             состояние контекста PDP
+  fm350d net                             состояние сетевых интерфейсов
+  fm350d ports [--no-probe]              список портов-кандидатов AT и их занятость
+  fm350d cell                            соседние соты и агрегация несущих
+  fm350d lock                            текущее состояние блокировки (диапазоны/соты)
+  fm350d lock-band <аргументы...>        блокировка диапазонов, например 14 / 2 / 20 / 20,6,3,5078
+  fm350d lock-cell <аргументы...>        блокировка соты, например 1,11,0,627264,280,3; 0 — отмена
+  fm350d dial                            подключиться и настроить сетевой интерфейс
+  fm350d hangup                          отключиться и убрать интерфейс
+  fm350d at <команда>                    передать AT-команду (запись IMEI блокируется)
+  fm350d sms list                        список SMS
+  fm350d sms send <номер> <текст>        отправить SMS
+  fm350d sms delete <индекс>             удалить SMS
+  fm350d sms storage [ME|SM]             запрос/установка хранилища SMS
+  fm350d smsc [номер]                    запрос/установка центра SMS
+  fm350d imei read                       чтение IMEI (только чтение)
+  fm350d imei backup                     резервная копия текущего IMEI в /etc/fm350/imei.backup
+  fm350d imei write <15 цифр> --confirm  записать или заменить IMEI (сначала включите imei_write)
+  fm350d rat [порядок]                   запрос/установка приоритета режимов, например NR:LTE:WCDMA
+  fm350d sim <0|1>                       переключить слот SIM
+  fm350d cfun <0|1>                      режим полёта / режим онлайн
+  fm350d usbmode <режим>                 установить режим USB (40 = RNDIS+AT)
+  fm350d reboot                          перезагрузить модем
+  fm350d sshfwd                          состояние SSH-перенаправления (снимок от демона)
+  fm350d modexec <adb|ssh> <команда>     выполнить команду shell в модеме по каналу ADB/SSH
+  fm350d sshbootstrap                    внедрить открытый ключ маршрутизатора в dropbear модема через ADB
+  fm350d config                          вывести текущую конфигурацию в JSON
+  fm350d set <ключ> <значение>           записать параметр конфигурации
 
-安全: IMEI 写入属高风险不可逆操作。默认关闭，需先开启 fm350.main.imei_write，
-      再显式带 --confirm 才可执行；执行前会自动备份原值。
+Безопасность: запись IMEI — операция высокого риска и необратима. По умолчанию она отключена:
+сначала включите fm350.main.imei_write, затем явно укажите --confirm;
+перед выполнением исходное значение автоматически сохраняется в резервную копию.
 ";
 
 /// 通过 daemon 的本地 RPC 执行（daemon 未运行时返回 None）。
@@ -188,7 +189,7 @@ fn run_daemon(cfg: Config) {
         Some(g) => g,
         None => {
             eprintln!(
-                "fm350d: 已有实例在运行（{}），本进程退出",
+                "fm350d: уже запущен другой экземпляр ({}), этот процесс завершается",
                 daemon::LOCK_FILE
             );
             return;
@@ -311,7 +312,7 @@ pub fn run() {
         "at" => {
             let c = rest.join(" ");
             if c.trim().is_empty() {
-                eprintln!("缺少 AT 指令");
+                eprintln!("Отсутствует AT-команда");
                 std::process::exit(2);
             }
             let payload = serde_json::json!({ "cmd": c });
@@ -358,21 +359,21 @@ pub fn run() {
         },
 
         "sim" => {
-            let slot = require_u32(rest, "用法: fm350d sim <0|1>");
+            let slot = require_u32(rest, "Использование: fm350d sim <0|1>");
             let payload = serde_json::json!({ "slot": slot });
             run_cli(&cfg, "POST", "/api/sim", Some(&payload), |a, c| {
                 ok_or_err(modem::set_sim_slot(a, c, slot))
             })
         }
         "cfun" => {
-            let mode = require_u32(rest, "用法: fm350d cfun <0|1>");
+            let mode = require_u32(rest, "Использование: fm350d cfun <0|1>");
             let payload = serde_json::json!({ "mode": mode });
             run_cli(&cfg, "POST", "/api/cfun", Some(&payload), |a, c| {
                 ok_or_err(modem::set_cfun(a, c, mode))
             })
         }
         "usbmode" => {
-            let mode = require_u32(rest, "用法: fm350d usbmode <模式，如 40>");
+            let mode = require_u32(rest, "Использование: fm350d usbmode <режим, например 40>");
             let payload = serde_json::json!({ "mode": mode });
             run_cli(&cfg, "POST", "/api/usbmode", Some(&payload), |a, c| {
                 ok_or_err(modem::set_usb_mode(a, c, mode))
@@ -387,7 +388,7 @@ pub fn run() {
         "sshfwd" => run_cli(&cfg, "GET", "/api/sshfwd", None, |_, _| {
             serde_json::json!({
                 "ok": false,
-                "error": "后端守护未运行或不可达，无法读取 SSH 转发状态"
+                "error": "Демон бэкенда не запущен или недоступен; не удалось прочитать состояние SSH-перенаправления"
             })
         }),
 
@@ -398,11 +399,11 @@ pub fn run() {
             let cmd = rest.get(1..).map(|v| v.join(" ")).unwrap_or_default();
             if channel != "adb" && channel != "ssh" {
                 print_json(&serde_json::json!({
-                    "ok": false, "error": "通道必须是 adb 或 ssh"
+                    "ok": false, "error": "Канал должен быть adb или ssh"
                 }));
             } else if cmd.trim().is_empty() {
                 print_json(&serde_json::json!({
-                    "ok": false, "error": "缺少要执行的命令"
+                    "ok": false, "error": "Отсутствует команда для выполнения"
                 }));
             } else if channel == "adb" {
                 print_json(&match crate::daemon::sshfwd::adb_exec(&cmd) {
@@ -428,7 +429,7 @@ pub fn run() {
             let key = rest.first().cloned().unwrap_or_default();
             let val = rest.get(1).cloned().unwrap_or_default();
             if key.is_empty() {
-                eprintln!("用法: fm350d set <键> <值>");
+                eprintln!("Использование: fm350d set <ключ> <значение>");
                 std::process::exit(2);
             }
             // 键名必须动态构造：json!({key: val}) 的裸 `key` 是**字面量** "key"，
@@ -442,7 +443,7 @@ pub fn run() {
         }
 
         other => {
-            eprintln!("未知命令: {}\n", other);
+            eprintln!("Неизвестная команда: {}\n", other);
             print!("{}", USAGE);
             std::process::exit(2);
         }
@@ -462,7 +463,7 @@ fn sms_command(cfg: &Config, rest: &[String]) {
             // 完整正文，而不是只发第一个词。
             let text = rest.get(2..).map(|v| v.join(" ")).unwrap_or_default();
             if number.is_empty() || text.is_empty() {
-                eprintln!("用法: fm350d sms send <号码> <内容>");
+                eprintln!("Использование: fm350d sms send <номер> <текст>");
                 std::process::exit(2);
             }
             let payload = serde_json::json!({ "number": number, "text": text });
@@ -474,7 +475,7 @@ fn sms_command(cfg: &Config, rest: &[String]) {
             let index = match rest.get(1).and_then(|s| s.parse::<i64>().ok()) {
                 Some(i) if i >= 0 => i,
                 _ => {
-                    eprintln!("用法: fm350d sms delete <序号>");
+                    eprintln!("Использование: fm350d sms delete <индекс>");
                     std::process::exit(2);
                 }
             };
@@ -495,7 +496,7 @@ fn sms_command(cfg: &Config, rest: &[String]) {
             }),
         },
         other => {
-            eprintln!("未知 sms 子命令: {}", other);
+            eprintln!("Неизвестная подкоманда sms: {}", other);
             std::process::exit(2);
         }
     }
@@ -520,7 +521,7 @@ fn imei_command(cfg: &Config, rest: &[String]) {
             })
         }
         other => {
-            eprintln!("未知 imei 子命令: {}", other);
+            eprintln!("Неизвестная подкоманда imei: {}", other);
             std::process::exit(2);
         }
     }
@@ -565,7 +566,7 @@ mod tests {
             assert!(USAGE.contains(&format!("fm350d {}", cmd)), "缺少 {}", cmd);
         }
         // 安全提示必须保留：这是唯一一处说明 IMEI 写入风险的地方
-        assert!(USAGE.contains("高风险不可逆"));
+        assert!(USAGE.contains("операция высокого риска и необратима"));
     }
 
     /// IMEI 写入拦截必须同时存在于 CLI 与 API 两条路径 —— 单测锁住 CLI 这条。

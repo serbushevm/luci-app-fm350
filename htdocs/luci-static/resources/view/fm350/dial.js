@@ -499,24 +499,24 @@ return view.extend({
 		var isActive = !!pdp.active;
 		var m, s, o;
 
-		m = new form.Map('fm350', _('FM350 拨号与 APN'),
-			_('配置模块 PDP 上下文参数并管理无线链路状态。修改后请点击“保存并拨号”下发生效。'));
+		m = new form.Map('fm350', _('FM350: подключение и APN'),
+			_('Настройка параметров контекста PDP и управление состоянием радиоканала. После изменения нажмите «Сохранить и подключиться», чтобы применить его.'));
 
 		/* ---------------- 一、PDP 上下文 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('PDP 上下文配置'));
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Настройка контекста PDP'));
 		s.anonymous = false;
 
-		o = s.option(form.Value, 'apn', _('接入点 (APN)'));
+		o = s.option(form.Value, 'apn', _('Точка доступа (APN)'));
 		o.rmempty = false;
 		o.default = 'cmiot5g';
 
 		// 注入便捷的运营商快捷选填小药丸组件
 		var apnPresets = [
-			{ label: '移动 5G', val: 'cmiot5g' },
-			{ label: '移动通用', val: 'cmnet' },
-			{ label: '电信 5G/4G', val: 'ctnet' },
-			{ label: '联通 5G/4G', val: '3gnet' },
-			{ label: '广电 5G', val: 'cbnet' }
+			{ label: 'China Mobile 5G', val: 'cmiot5g' },
+			{ label: 'China Mobile (общий)', val: 'cmnet' },
+			{ label: 'China Telecom 5G/4G', val: 'ctnet' },
+			{ label: 'China Unicom 5G/4G', val: '3gnet' },
+			{ label: 'China Broadnet 5G', val: 'cbnet' }
 		];
 		var pillsNodes = apnPresets.map(function(item) {
 			return E('span', {
@@ -547,69 +547,69 @@ return view.extend({
 		   因此药丸栏不在这里挂，而是在 m.render() 完成后后置注入（见 render 尾部）*/
 		var pillBar = E('div', { 'class': 'fm350-apn-quick-bar' }, pillsNodes);
 
-		o = s.option(form.ListValue, 'pdp_type', _('PDP 协议类型'));
-		o.value('IPV4V6', _('IPv4 + IPv6（双栈推荐）'));
-		o.value('IP', _('仅 IPv4'));
-		o.value('IPV6', _('仅 IPv6'));
+		o = s.option(form.ListValue, 'pdp_type', _('Тип протокола PDP'));
+		o.value('IPV4V6', _('IPv4 + IPv6 (двухстековый, рекомендуется)'));
+		o.value('IP', _('Только IPv4'));
+		o.value('IPV6', _('Только IPv6'));
 		o.default = 'IPV4V6';
 
-		o = s.option(form.Value, 'cid', _('上下文 ID (CID)'),
-			_('默认一般保持 1。多 PDP 或专用切片网络时才需调整'));
+		o = s.option(form.Value, 'cid', _('ID контекста (CID)'),
+			_('Обычно остаётся 1. Меняется только при нескольких PDP или выделенной сети со срезами'));
 		o.datatype = 'uinteger';
 		o.default = '1';
 
-		o = s.option(form.ListValue, 'auth', _('鉴权认证方式'));
-		o.value('none', _('无认证（默认）'));
+		o = s.option(form.ListValue, 'auth', _('Способ аутентификации'));
+		o.value('none', _('Без аутентификации (по умолчанию)'));
 		o.value('pap', 'PAP');
 		o.value('chap', 'CHAP');
-		o.value('both', 'PAP / CHAP 混合');
+		o.value('both', 'PAP / CHAP (смешанный)');
 		o.default = 'none';
 
-		o = s.option(form.Value, 'username', _('认证用户名'),
-			_('绝大多数国内运营商留空即可'));
+		o = s.option(form.Value, 'username', _('Имя пользователя для аутентификации'),
+			_('У большинства китайских операторов можно оставить пустым'));
 		o.depends('auth', 'pap');
 		o.depends('auth', 'chap');
 		o.depends('auth', 'both');
 
-		o = s.option(form.Value, 'password', _('认证密码'));
+		o = s.option(form.Value, 'password', _('Пароль для аутентификации'));
 		o.password = true;
 		o.depends('auth', 'pap');
 		o.depends('auth', 'chap');
 		o.depends('auth', 'both');
 
-		o = s.option(form.Flag, 'auto_dial', _('开机与断线自动重拨'),
-			_('守护进程定期巡检，若发现连接掉线则自动发起重拨恢复链路'));
+		o = s.option(form.Flag, 'auto_dial', _('Автоподключение при запуске и после обрыва'),
+			_('Демон периодически проверяет соединение и при обрыве автоматически переподключается, восстанавливая канал'));
 		o.default = '1';
 
 		/* ---------------- 二、当前状态 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('链路运行细节'));
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Состояние соединения'));
 
-		o = s.option(form.DummyValue, '_state', _('连接状态'));
+		o = s.option(form.DummyValue, '_state', _('Состояние подключения'));
 		o.cfgvalue = function() {
-			return pdp.active ? _('已连接 (ACTIVE)') : _('未连接 (DISCONNECTED)');
+			return pdp.active ? _('Подключено (ACTIVE)') : _('Не подключено (DISCONNECTED)');
 		};
 
-		o = s.option(form.DummyValue, '_addr', _('已分配 IP 地址'));
+		o = s.option(form.DummyValue, '_addr', _('Выделенные IP-адреса'));
 		o.cfgvalue = function() {
 			if (!pdp.active)
-				return _('未连接');
+				return _('Не подключено');
 			var parts = [];
 			if (pdp.ipv4) parts.push(pdp.ipv4);
 			if (pdp.ipv6) parts.push(pdp.ipv6);
-			return parts.length ? parts.join('  |  ') : _('未分配');
+			return parts.length ? parts.join('  |  ') : _('Не назначено');
 		};
 
-		o = s.option(form.DummyValue, '_dns', _('DNS 域名解析'));
+		o = s.option(form.DummyValue, '_dns', _('DNS-серверы'));
 		o.cfgvalue = function() {
 			return (pdp.active && pdp.dns && pdp.dns.length) ? pdp.dns.join(', ') : '-';
 		};
 
 		/* ---------------- 三、操作控制 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('链路操作'));
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Управление соединением'));
 
-		o = s.option(form.Button, '_btn_dial', _('立即拨号'));
+		o = s.option(form.Button, '_btn_dial', _('Подключиться'));
 		o.inputstyle = 'apply';
-		o.inputtitle = _('保存并拨号');
+		o.inputtitle = _('Сохранить и подключиться');
 		o.onclick = function() {
 			/* 一旦提供自定义 onclick，form.Button 的点击处理就只调用它、
 			   不再自动 map.save()（form.js：`if (this.onclick) return this.onclick(...)`）。
@@ -622,25 +622,25 @@ return view.extend({
 				.then(function() {
 					return api.dial(uci.get('fm350', 'main', 'apn') || '');
 				})
-				.then(function(res) { notify(res, _('拨号指令已下发')); })
+				.then(function(res) { notify(res, _('Команда подключения отправлена')); })
 				.catch(function(e) {
-					ui.addNotification(null, E('p', _('拨号异常：') + e), 'danger');
+					ui.addNotification(null, E('p', _('Сбой при подключении: ') + e), 'danger');
 				});
 		};
 
-		o = s.option(form.Button, '_btn_hangup', _('断开链路'));
+		o = s.option(form.Button, '_btn_hangup', _('Отключиться'));
 		o.inputstyle = 'reset';
-		o.inputtitle = _('断开连接');
+		o.inputtitle = _('Отключить');
 		o.onclick = function() {
 			return api.hangup()
 				.then(function(res) {
-					notify(res, _('断开连接指令已下发'));
+					notify(res, _('Команда отключения отправлена'));
 					/* 断开会被自动重拨「撤销」：提醒用户先关开关（审查问题） */
 					if (res && res.ok) {
 						var auto = uci.get('fm350', 'main', 'auto_dial');
 						if (auto == null || auto === '' || auto === '1') {
 							ui.addNotification(null, E('p',
-								_('提示：已开启「开机与断线自动重拨」，守护进程将在下一轮巡检（约 30 秒）自动重新拨号。如需保持断开，请先关闭该开关。')),
+								_('Внимание: включено «Автоподключение при запуске и после обрыва», и демон автоматически переподключится в следующем цикле проверки (около 30 секунд). Чтобы остаться отключённым, сначала выключите этот переключатель.')),
 								'warning');
 						}
 					}
@@ -650,9 +650,9 @@ return view.extend({
 		/* 渲染整体容器并前置插入 PDP Hero 实时态势看板 */
 		return m.render().then(function(mapNode) {
 			var sectionIcons = [
-				[ 'PDP 上下文配置', 'sliders' ],
-				[ '链路运行细节', 'activity' ],
-				[ '链路操作', 'rocket' ]
+				[ 'Настройка контекста PDP', 'sliders' ],
+				[ 'Состояние соединения', 'activity' ],
+				[ 'Управление соединением', 'rocket' ]
 			];
 			sectionIcons.forEach(function(spec) {
 				var secs = mapNode.querySelectorAll('.cbi-section');
@@ -678,15 +678,15 @@ return view.extend({
 					]),
 					E('div', { 'class': 'fm350-hero-details' }, [
 						E('h3', {}, [
-							_('PDP 无线链路'),
-							isActive ? E('span', { 'class': 'fm350-badge fm350-badge-online' }, _('● 已在线接入'))
-							         : E('span', { 'class': 'fm350-badge fm350-badge-offline' }, _('○ 未连接'))
+							_('Радиоканал PDP'),
+							isActive ? E('span', { 'class': 'fm350-badge fm350-badge-online' }, _('● Подключено к сети'))
+							         : E('span', { 'class': 'fm350-badge fm350-badge-offline' }, _('○ Не подключено'))
 						]),
-						E('p', {}, _('接入点：') + (pdp.apn || uci.get('fm350', 'main', 'apn') || '-') + ' · ' + _('模式：') + (pdp.pdp_type || 'IPV4V6'))
+						E('p', {}, _('Точка доступа: ') + (pdp.apn || uci.get('fm350', 'main', 'apn') || '-') + ' · ' + _('Режим: ') + (pdp.pdp_type || 'IPV4V6'))
 					])
 				]),
 				E('div', { 'class': 'fm350-hero-badges' }, ipList.length ? ipList : [
-					E('span', { 'style': 'font-size:0.82rem; color:#94a3b8;' }, _('暂无分配地址，等待拨号激活...'))
+					E('span', { 'style': 'font-size:0.82rem; color:#94a3b8;' }, _('Адреса не выделены, ожидается подключение…'))
 				])
 			]);
 
@@ -711,11 +711,11 @@ return view.extend({
 					descBox = E('div', { 'class': 'cbi-value-description' });
 					apnField.appendChild(descBox);
 				}
-				descBox.appendChild(E('div', {}, _('常用运营商快捷填选：')));
+				descBox.appendChild(E('div', {}, _('Быстрый выбор оператора:')));
 				descBox.appendChild(pillBar);
 			}
 			else {
-				console.warn('[fm350] APN 药丸栏注入失败：未定位到 APN 字段容器');
+				console.warn('[fm350] не удалось вставить панель быстрых APN: не найден контейнер поля APN');
 			}
 
 			return pageRoot;

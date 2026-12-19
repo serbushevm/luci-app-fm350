@@ -420,18 +420,22 @@ fn probe_port(path: &str, baudrate: u32, try_at: bool) -> ProbeOutcome {
 
     let mut port = match builder.open() {
         Ok(p) => p,
-        Err(e) => return (Some(true), None, format!("无法打开：{}", e)),
+        Err(e) => return (Some(true), None, format!("Не удалось открыть: {}", e)),
     };
     if !try_at {
         drop(port);
-        return (Some(false), None, "空闲，可独占打开".to_string());
+        return (
+            Some(false),
+            None,
+            "Свободен, можно открыть монопольно".to_string(),
+        );
     }
 
     if port.write_all(b"\rAT\r").is_err() {
         return (
             Some(false),
             Some(false),
-            "端口可打开但写入 AT 失败".to_string(),
+            "Порт открывается, но запись AT не удалась".to_string(),
         );
     }
     // 不 flush（tcdrain）：候选口也可能是 wedge 端点，见 at::AtPort::handshake
@@ -451,7 +455,7 @@ fn probe_port(path: &str, baudrate: u32, try_at: bool) -> ProbeOutcome {
                     return (
                         Some(false),
                         Some(true),
-                        "AT 应答正常，已识别为 AT 口".to_string(),
+                        "Отвечает на AT, распознан как AT-порт".to_string(),
                     );
                 }
             }
@@ -461,7 +465,7 @@ fn probe_port(path: &str, baudrate: u32, try_at: bool) -> ProbeOutcome {
     (
         Some(false),
         Some(false),
-        "空闲，但未应答 AT（可能不是 AT 口）".to_string(),
+        "Свободен, но не отвечает на AT (возможно, это не AT-порт)".to_string(),
     )
 }
 
@@ -500,7 +504,7 @@ pub fn list_ports(cfg: &Config, probe: bool) -> Vec<PortCandidate> {
         if !probe {
             // 不探测：仅标注「当前配置端口」，其余留空。
             p.note = if p.current {
-                "当前配置端口".to_string()
+                "Настроенный порт".to_string()
             } else {
                 String::new()
             };
@@ -512,7 +516,7 @@ pub fn list_ports(cfg: &Config, probe: bool) -> Vec<PortCandidate> {
         if p.current {
             p.busy = None;
             p.at_ok = None;
-            p.note = "当前配置端口（fm350d 独占持有中）".to_string();
+            p.note = "Настроенный порт (удерживается fm350d монопольно)".to_string();
             continue;
         }
 
@@ -520,7 +524,7 @@ pub fn list_ports(cfg: &Config, probe: bool) -> Vec<PortCandidate> {
         // 标注「等待重枚举」—— 正对应「sysfs 已注册但 devtmpfs 节点尚未创建」
         // 的热插拔瞬间，前端可据此区分。
         if !std::fs::metadata(&p.path).is_ok() {
-            p.note = "设备节点缺失（等待模组重新枚举）".to_string();
+            p.note = "Устройство отсутствует (ожидание повторной энумерации модема)".to_string();
             continue;
         }
 

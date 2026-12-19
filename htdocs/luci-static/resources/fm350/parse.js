@@ -65,7 +65,7 @@ var Parse = (function () {
 	};
 
 
-	var REG_STATES = { 0: '未注册，未搜网', 1: '已注册本地网络', 2: '未注册，搜网中', 3: '注册被拒绝', 4: '未知原因', 5: '已注册漫游网络', 8: '仅紧急业务' };
+	var REG_STATES = { 0: 'Не зарегистрирован, поиск сети не выполняется', 1: 'Зарегистрирован в домашней сети', 2: 'Не зарегистрирован, идёт поиск сети', 3: 'Регистрация отклонена', 4: 'Неизвестная причина', 5: 'Зарегистрирован в роуминге', 8: 'Только экстренные вызовы' };
 	var ACT_TYPES = { 10: 'EUTRAN-5GC', 11: 'NR-5GC' };
 
 	// AT+C5GREG?
@@ -79,7 +79,7 @@ var Parse = (function () {
 		var act = Number(f[4]);
 		return {
 			stat: stat,
-			statText: REG_STATES[stat] || ('状态 ' + stat),
+			statText: REG_STATES[stat] || ('Состояние ' + stat),
 			registered: stat === 1 || stat === 5,
 			tac: f[2] || '', ci: f[3] || '',
 			act: ACT_TYPES[act] || '',
@@ -112,7 +112,7 @@ var Parse = (function () {
 			for (var i = 0; i < 16; i += 2) groups.push(((parts[i] << 8) | parts[i + 1]).toString(16));
 			return { address: compressIPv6(groups), family: 'IPv6' };
 		}
-		return { address: raw, family: raw.indexOf(':') >= 0 ? 'IPv6' : '未知' };
+		return { address: raw, family: raw.indexOf(':') >= 0 ? 'IPv6' : 'Неизвестно' };
 	};
 
 	// AT+CGPADDR
@@ -367,16 +367,16 @@ var Parse = (function () {
 	api.buildScanCommand = function (f) {
 		var rat = f.rat || '', plmn = (f.plmn || '').trim(), freq = (f.freq || '').trim();
 		var pci = (f.pci || '').trim(), band = (f.band || '').trim(), scs = (f.scs || '').trim();
-		if ((freq || pci) && rat === '') return { command: '', error: '指定频点或 PCI 时必须选择接入技术' };
-		if (pci && !freq) return { command: '', error: '指定 PCI 时必须同时指定频点' };
-		if (band && freq) return { command: '', error: '频段与频点不能同时指定' };
-		if (pci && rat !== '2' && rat !== '3') return { command: '', error: '只有 LTE 与 NR 支持指定 PCI' };
-		if (rat === '3' && (freq || pci) && scs === '') return { command: '', error: 'NR 指定频点或 PCI 时必须同时选择子载波间隔' };
+		if ((freq || pci) && rat === '') return { command: '', error: 'При указании частоты или PCI необходимо выбрать технологию доступа' };
+		if (pci && !freq) return { command: '', error: 'При указании PCI необходимо также указать частоту' };
+		if (band && freq) return { command: '', error: 'Диапазон и частоту нельзя указывать одновременно' };
+		if (pci && rat !== '2' && rat !== '3') return { command: '', error: 'Указывать PCI можно только для LTE и NR' };
+		if (rat === '3' && (freq || pci) && scs === '') return { command: '', error: 'Для NR при указании частоты или PCI необходимо также выбрать интервал поднесущих' };
 
 		var bandArg = '';
 		if (band) {
 			var n = Number(band);
-			if (!Number.isInteger(n) || n < 1 || n > MAX_BAND) return { command: '', error: '频段号超出范围（1-' + MAX_BAND + '）' };
+			if (!Number.isInteger(n) || n < 1 || n > MAX_BAND) return { command: '', error: 'Номер диапазона вне допустимых значений (1-' + MAX_BAND + ')' };
 			bandArg = api.scanBandMask(n);
 		}
 		var args = [rat, plmn ? '"' + plmn + '"' : '', freq, pci, bandArg, scs];
@@ -424,15 +424,15 @@ var Parse = (function () {
 
 	api.buildUssdCommand = function (code) {
 		var text = code.trim();
-		if (!text) return { command: '', error: '请输入 USSD 代码，例如 *133#' };
-		if (text.length > 160) return { command: '', error: 'USSD 字符串最长 160 个字符' };
-		if (!/^[0-9*#+]+$/.test(text)) return { command: '', error: 'USSD 代码只能包含数字与 * # +' };
+		if (!text) return { command: '', error: 'Введите код USSD, например *133#' };
+		if (text.length > 160) return { command: '', error: 'Строка USSD может содержать не более 160 символов' };
+		if (!/^[0-9*#+]+$/.test(text)) return { command: '', error: 'Код USSD может содержать только цифры и символы * # +' };
 		return { command: 'AT+CUSD=1,"' + packGsm7(text) + '",15' };
 	};
 
 	api.USSD_CANCEL_COMMAND = 'AT+CUSD=2';
 
-	var USSD_RESULT_TYPES = { 0: '网络无需回复', 1: '网络等待进一步输入', 2: '会话已被网络释放', 3: '其他客户端已响应', 4: '操作不支持', 5: '网络超时' };
+	var USSD_RESULT_TYPES = { 0: 'Сеть не требует ответа', 1: 'Сеть ожидает дополнительного ввода', 2: 'Сеанс завершён сетью', 3: 'Ответил другой клиент', 4: 'Операция не поддерживается', 5: 'Тайм-аут сети' };
 
 	api.parseUssd = function (line) {
 		var match = line.match(/\+CUSD:\s*(\d+)(?:\s*,\s*"?([^"]*)"?\s*(?:,\s*(\d+))?)?/);
@@ -446,7 +446,7 @@ var Parse = (function () {
 			else if (dcs === 68) { var a = ''; for (var i = 0; i + 1 < raw.length; i += 2) a += String.fromCharCode(parseInt(raw.slice(i, i + 2), 16)); text = a; }
 			else text = unpackGsm7(raw);
 		}
-		return { m: m, mText: USSD_RESULT_TYPES[m] || ('状态 ' + m), text: text, needsReply: m === 1 };
+		return { m: m, mText: USSD_RESULT_TYPES[m] || ('Состояние ' + m), text: text, needsReply: m === 1 };
 	};
 
 	/* ================= 短信 ================= */
@@ -811,8 +811,8 @@ var Parse = (function () {
 	/* ================= 锁频 ================= */
 
 	api.LOCK_TYPES = [
-		{ label: '关闭', value: 0 }, { label: '锁定频点', value: 1 },
-		{ label: '锁定小区', value: 2 }, { label: '锁定 Band', value: 3 }
+		{ label: 'Выключено', value: 0 }, { label: 'Блокировка по частоте', value: 1 },
+		{ label: 'Блокировка соты', value: 2 }, { label: 'Блокировка диапазона', value: 3 }
 	];
 	api.LTE_BANDS = [
 		{ label: 'B1 2100MHz', value: 1 }, { label: 'B3 1800MHz', value: 3 }, { label: 'B5 850MHz', value: 5 },
@@ -868,15 +868,15 @@ var Parse = (function () {
 	};
 
 	var checkArfcn = function (label, raw) {
-		if (!/^\d+$/.test(raw)) throw new Error(label + ' 频点必须为 0-' + api.MAX_ARFCN + ' 的整数');
-		if (Number(raw) > api.MAX_ARFCN) throw new Error(label + ' 频点超出范围（0-' + api.MAX_ARFCN + '）');
+		if (!/^\d+$/.test(raw)) throw new Error(label + ': частота должна быть целым числом от 0 до ' + api.MAX_ARFCN);
+		if (Number(raw) > api.MAX_ARFCN) throw new Error(label + ': частота вне допустимого диапазона (0-' + api.MAX_ARFCN + ')');
 		return raw;
 	};
 	var checkPci = function (kind, raw) {
 		var max = api.MAX_PCI[kind];
 		var label = kind === 'lte' ? 'LTE' : 'NR';
-		if (!/^\d+$/.test(raw)) throw new Error(label + ' PCI 必须为 0-' + max + ' 的整数');
-		if (Number(raw) > max) throw new Error(label + ' PCI 超出范围（0-' + max + '）');
+		if (!/^\d+$/.test(raw)) throw new Error(label + ': PCI должен быть целым числом от 0 до ' + max);
+		if (Number(raw) > max) throw new Error(label + ': PCI вне допустимого диапазона (0-' + max + ')');
 		return raw;
 	};
 
@@ -895,8 +895,8 @@ var Parse = (function () {
 			if (type === 0) return empty;
 			var label = kind === 'lte' ? 'LTE' : 'NR';
 			var valid = items.filter(function (i) { return i.band != null; });
-			if (!valid.length) throw new Error('请至少输入一个有效的 ' + label + ' 频段');
-			if (valid.length > api.MAX_LOCK_ITEMS) throw new Error(label + ' 最多只能锁 ' + api.MAX_LOCK_ITEMS + ' 组');
+			if (!valid.length) throw new Error(': укажите хотя бы один корректный диапазон (' + label + ')');
+			if (valid.length > api.MAX_LOCK_ITEMS) throw new Error(label + ': превышен лимит — максимум ' + api.MAX_LOCK_ITEMS + ' групп');
 			var bands = valid.map(function (i) { return String(i.band); }).join(',');
 			if (type === 3) return { type: type, bands: bands, arfcns: '', scs_types: '', pcis: '' };
 			var arfcns = valid.map(function (i) { return checkArfcn(label, cellText(i.arfcn)); }).join(',');
@@ -915,7 +915,7 @@ var Parse = (function () {
 	api.buildLockCommand = function (kind, type, mobility, items) {
 		var cmd = kind === 'lte' ? 'AT^LTEFREQLOCK' : 'AT^NRFREQLOCK';
 		if (type === 0) return cmd + '=0';
-		if (mobility !== 0 && mobility !== 1) throw new Error('移动性标志只能取 0（不允许重选和切换）或 1（允许）');
+		if (mobility !== 0 && mobility !== 1) throw new Error('Флаг мобильности может быть равен только 0 (без перевыбора и хендовера) или 1 (разрешено)');
 		var l = api.toLockLists(kind, type, items);
 		var num = l.bands.split(',').length;
 		var head = cmd + '=' + type + ',' + mobility + ',' + num;
@@ -1114,42 +1114,42 @@ var Parse = (function () {
 	// 手册 13.14：注册或业务请求或网络 DETACH 过程被网络拒绝时主动上报。
 	// 锁频锁错小区导致掉网时，这条上报能直接区分"被网络拒绝"和"根本没覆盖"。
 
-	var REJ_DOMAINS = { 0: 'CS 域', 1: 'PS 域', 2: 'CS+PS 域' };
+	var REJ_DOMAINS = { 0: 'домен CS', 1: 'домен PS', 2: 'домен CS+PS' };
 	var REJ_RATS = {
 		0: 'GERAN(2G)', 1: 'UTRAN(3G)', 2: 'E-UTRAN(4G)',
-		5: 'NR-5GC(5G SA)', 6: '其他'
+		5: 'NR-5GC(5G SA)', 6: 'Другое'
 	};
 	var REJ_TYPES = {
-		0: 'LAU 被拒', 1: '鉴权失败', 2: '业务请求被拒', 3: '网络 detach 被拒',
-		4: 'ATTACH 被拒', 5: 'RAU 被拒', 6: 'TAU 被拒'
+		0: 'LAU отклонён', 1: 'Сбой аутентификации', 2: 'Запрос сервиса отклонён', 3: 'Detach сети отклонён',
+		4: 'ATTACH отклонён', 5: 'RAU отклонён', 6: 'TAU отклонён'
 	};
 	// 原因值来自 3GPP TS 24.008 / 24.301 / 24.501，未收录的原样显示编号
 	var REJ_CAUSES = {
-		2: 'IMSI 未在 HSS 登记', 3: '非法终端', 5: 'IMEI 不被接受', 6: '非法设备',
-		7: '不允许使用分组域业务', 8: '不允许使用分组域和非分组域业务', 9: '网络无法识别终端身份',
-		10: '已被网络隐式分离', 11: '不允许使用该 PLMN', 12: '不允许在该跟踪区注册',
-		13: '该跟踪区不允许漫游', 14: '该 PLMN 不提供分组域业务', 15: '跟踪区内没有合适的小区',
-		16: 'MSC 暂时不可达', 17: '网络故障', 18: 'CS 域不可用', 19: 'ESM 流程失败',
-		20: 'MAC 校验失败', 21: '同步失败', 22: '网络拥塞', 23: '终端安全能力不匹配',
-		24: '安全模式被拒绝', 25: '未授权接入该 CSG', 26: '非 EPS 鉴权不可接受',
-		27: '不允许使用 N1 模式', 28: '受限的服务区域', 31: '需要重定向到 4G 核心网',
-		35: '该 PLMN 未授权所请求的业务', 39: 'CS 业务暂时不可用', 40: '没有激活的 EPS 承载',
-		42: '严重网络故障', 43: 'LADN 不可用', 62: '没有可用的网络切片',
-		65: '已达到 PDU 会话数量上限', 67: '切片与 DNN 资源不足',
-		71: '不允许通过非 3GPP 接入 5G 核心网', 72: '服务网络未授权',
-		95: '消息语义错误', 96: '必选信元无效', 97: '消息类型不存在或未实现',
-		98: '消息类型与协议状态不匹配', 99: '信元不存在或未实现',
-		100: '条件信元错误', 101: '消息与协议状态不匹配', 111: '协议错误',
-		256: '鉴权失败（模组内部扩展）', 258: '联合注册中 CS 失败（其他原因）',
-		301: 'CS/PS 注册网络无响应', 302: 'CS/PS 注册建链异常', 303: 'CS/PS 注册建链异常'
+		2: 'IMSI не зарегистрирован в HSS', 3: 'Недопустимое устройство (UE)', 5: 'IMEI не принят', 6: 'Недопустимое оборудование (ME)',
+		7: 'Услуги пакетного домена запрещены', 8: 'Услуги пакетного и непакетного доменов запрещены', 9: 'Сеть не может идентифицировать устройство',
+		10: 'Неявно отсоединён сетью', 11: 'Данный PLMN не разрешён', 12: 'Регистрация в этой зоне отслеживания запрещена',
+		13: 'Роуминг в этой зоне отслеживания запрещён', 14: 'Данный PLMN не предоставляет услуги пакетного домена', 15: 'В зоне отслеживания нет подходящей соты',
+		16: 'MSC временно недоступен', 17: 'Сбой сети', 18: 'Домен CS недоступен', 19: 'Сбой процедуры ESM',
+		20: 'Ошибка проверки MAC', 21: 'Сбой синхронизации', 22: 'Перегрузка сети', 23: 'Несовпадение средств безопасности устройства',
+		24: 'Режим безопасности отклонён', 25: 'Нет авторизации для доступа к этой CSG', 26: 'Аутентификация, отличная от EPS, недопустима',
+		27: 'Режим N1 запрещён', 28: 'Ограниченная зона обслуживания', 31: 'Требуется перенаправление к ядру сети 4G',
+		35: 'Данный PLMN не авторизовал запрошенную услугу', 39: 'Услуги CS временно недоступны', 40: 'Нет активных каналов EPS',
+		42: 'Серьёзный сбой сети', 43: 'LADN недоступен', 62: 'Нет доступных сетевых срезов',
+		65: 'Достигнут предел числа сеансов PDU', 67: 'Недостаточно ресурсов срезов и DNN',
+		71: 'Доступ к сети 5G через не-3GPP запрещён', 72: 'Обслуживающая сеть не авторизована',
+		95: 'Семантически неверное сообщение', 96: 'Некорректный обязательный информационный элемент', 97: 'Тип сообщения не существует или не реализован',
+		98: 'Тип сообщения не соответствует состоянию протокола', 99: 'Информационный элемент не существует или не реализован',
+		100: 'Ошибка условного информационного элемента', 101: 'Сообщение не соответствует состоянию протокола', 111: 'Ошибка протокола',
+		256: 'Сбой аутентификации (расширение модема)', 258: 'Сбой CS при комбинированной регистрации (другая причина)',
+		301: 'Нет ответа сети на регистрацию CS/PS', 302: 'Ошибка соединения при регистрации CS/PS', 303: 'Ошибка соединения при регистрации CS/PS'
 	};
 	// 手册 13.14.2：USIM 鉴权失败的原因值从 65537 开始，共 65537~65543
 	var USIM_CAUSE_MIN = 65537, USIM_CAUSE_MAX = 65543;
 
 	api.rejectCauseText = function (cause) {
 		if (REJ_CAUSES[cause]) return REJ_CAUSES[cause];
-		if (cause >= USIM_CAUSE_MIN && cause <= USIM_CAUSE_MAX) return 'USIM 鉴权失败（#' + cause + '）';
-		return '未知原因（#' + cause + '）';
+		if (cause >= USIM_CAUSE_MIN && cause <= USIM_CAUSE_MAX) return 'Сбой аутентификации USIM (#' + cause + ')';
+		return 'Неизвестная причина (#' + cause + ')';
 	};
 
 	// 解析一行 ^REJINFO 上报，不匹配时返回 null。手册正文用了全角冒号，两种都收。
@@ -1167,13 +1167,13 @@ var Parse = (function () {
 		return {
 			plmn: unquote(f[0]),
 			domain: domain,
-			domainText: REJ_DOMAINS[domain] != null ? REJ_DOMAINS[domain] : '域 ' + domain,
+			domainText: REJ_DOMAINS[domain] != null ? REJ_DOMAINS[domain] : 'Домен ' + domain,
 			cause: cause,
 			causeText: api.rejectCauseText(cause),
 			rat: rat,
-			ratText: REJ_RATS[rat] != null ? REJ_RATS[rat] : '制式 ' + rat,
+			ratText: REJ_RATS[rat] != null ? REJ_RATS[rat] : 'Режим ' + rat,
 			rejectType: rejectType,
-			rejectTypeText: REJ_TYPES[rejectType] != null ? REJ_TYPES[rejectType] : '类型 ' + rejectType,
+			rejectTypeText: REJ_TYPES[rejectType] != null ? REJ_TYPES[rejectType] : 'Тип ' + rejectType,
 			originalCause: num(f[5]),
 			lac: unquote(f[6] || ''),
 			rac: unquote(f[7] || ''),
@@ -1188,10 +1188,10 @@ var Parse = (function () {
 	/* ================= SIM 信号质量 ^SIMSQ ================= */
 	// 手册 6.6：^SIMSQ 能区分卡不在位 / 被锁 / PUK 锁死，+CPIN 看不出来。
 	var SIM_STATUS = {
-		0: '卡不在位', 1: '卡已插入', 2: '卡被 PIN/PUK 锁定', 3: 'SIMLOCK 锁定',
-		10: '卡文件初始化中', 11: '卡初始化完成，可接入网络',
-		12: '卡就绪，短信与电话本可用', 98: '卡已失效（PUK 锁死或物理损坏）',
-		99: '卡已移除', 100: '卡初始化失败'
+		0: 'SIM не вставлена', 1: 'SIM вставлена', 2: 'SIM заблокирована PIN/PUK', 3: 'Заблокирована SIMLOCK',
+		10: 'Инициализация файлов SIM', 11: 'SIM инициализирована, возможен доступ к сети',
+		12: 'SIM готова, SMS и телефонная книга доступны', 98: 'SIM неработоспособна (PUK заблокирован или физическое повреждение)',
+		99: 'SIM извлечена', 100: 'Ошибка инициализации SIM'
 	};
 
 	api.parseSimsq = function (text) {
@@ -1200,7 +1200,7 @@ var Parse = (function () {
 		var status = Number(match[2]);
 		return {
 			status: status,
-			label: SIM_STATUS[status] != null ? SIM_STATUS[status] : '状态 ' + status,
+			label: SIM_STATUS[status] != null ? SIM_STATUS[status] : 'Состояние ' + status,
 			dead: status === 98,
 			present: status !== 0 && status !== 99
 		};
@@ -1292,21 +1292,21 @@ var Parse = (function () {
 	 * 70 只出现在 15.4.5「若升级失败」的示例里（参数表未列），按升级失败处理。
 	 */
 	var FOTA_STATE_META = {
-		10: { color: '', text: '空闲（IDLE）' },
-		11: { color: 'accent', text: '正在查询新版本' },
-		12: { color: 'success', text: '发现新版本' },
-		13: { color: 'danger', text: '查询新版本失败' },
-		14: { color: '', text: '服务器无新版本' },
-		20: { color: 'danger', text: '下载失败' },
-		30: { color: 'warning', text: '下载中' },
-		31: { color: 'warning', text: '下载挂起' },
-		40: { color: 'success', text: '下载完成，待升级' },
-		50: { color: 'danger', text: '准备升级' },
-		70: { color: 'danger', text: '升级失败' }
+		10: { color: '', text: 'Ожидание (IDLE)' },
+		11: { color: 'accent', text: 'Проверка обновлений' },
+		12: { color: 'success', text: 'Обнаружена новая версия' },
+		13: { color: 'danger', text: 'Ошибка проверки обновлений' },
+		14: { color: '', text: 'На сервере нет новой версии' },
+		20: { color: 'danger', text: 'Ошибка загрузки' },
+		30: { color: 'warning', text: 'Загрузка' },
+		31: { color: 'warning', text: 'Загрузка приостановлена' },
+		40: { color: 'success', text: 'Загружено, ожидает обновления' },
+		50: { color: 'danger', text: 'Подготовка обновления' },
+		70: { color: 'danger', text: 'Ошибка обновления' }
 	};
 
 	api.fotaStateMeta = function (s) {
-		return FOTA_STATE_META[s] || { color: '', text: (s == null ? '未知' : '状态 ' + s) };
+		return FOTA_STATE_META[s] || { color: '', text: (s == null ? 'Неизвестно' : 'Состояние ' + s) };
 	};
 
 	/* 手册 15.3.3：30/31/40 可用 AT^FOTADL=0 取消并回到 IDLE */
@@ -1352,20 +1352,20 @@ var Parse = (function () {
 	 * 未收录的码值回退成「错误码 N」，不猜含义。
 	 */
 	var FOTA_ERRORS = {
-		1: '未知错误', 2: '上一条命令未完成', 3: '命令参数错误', 4: '不支持该操作',
-		5: '系统错误', 11: '网络尚未打开', 12: '网络已打开', 13: '打开网络失败',
-		14: '链路尚未建立', 15: '链路已建立', 16: '建立链路失败', 17: '绑定端口失败',
-		18: '连接指定地址失败', 19: '域名无效', 20: 'DNS 解析失败', 21: 'HTTP 服务器错误',
-		22: '文件类型不正确', 23: '文件来源不正确', 51: '获取升级文件列表失败（检查 URL/端口/证书）',
-		52: 'MD5 校验失败', 54: 'FOTA 处于冲突状态',
-		101: 'TE 取消导致发送失败', 102: '重试次数超过 10 次', 103: '文件大小错误',
-		104: '包序号错误', 105: '协议非 1K-Xmodem', 106: '端口无效',
-		107: '文件或子文件 CRC 错误', 108: '升级类型错误', 109: '产品型号不匹配'
+		1: 'Неизвестная ошибка', 2: 'Предыдущая команда не завершена', 3: 'Неверный параметр команды', 4: 'Операция не поддерживается',
+		5: 'Системная ошибка', 11: 'Сеть ещё не открыта', 12: 'Сеть открыта', 13: 'Не удалось открыть сеть',
+		14: 'Канал ещё не установлен', 15: 'Канал установлен', 16: 'Не удалось установить канал', 17: 'Не удалось привязать порт',
+		18: 'Не удалось подключиться к указанному адресу', 19: 'Недопустимое доменное имя', 20: 'Ошибка разрешения DNS', 21: 'Ошибка HTTP-сервера',
+		22: 'Неверный тип файла', 23: 'Неверный источник файла', 51: 'Не удалось получить список файлов обновления (проверьте URL/порт/сертификат)',
+		52: 'Ошибка проверки MD5', 54: 'FOTA в конфликтующем состоянии',
+		101: 'Отправка прервана TE', 102: 'Число повторов превысило 10', 103: 'Неверный размер файла',
+		104: 'Неверный номер пакета', 105: 'Протокол не 1K-Xmodem', 106: 'Недопустимый порт',
+		107: 'Ошибка CRC файла или подфайла', 108: 'Неверный тип обновления', 109: 'Модель продукта не совпадает'
 	};
 
 	api.fotaErrorText = function (code) {
 		if (code == null) return '';
-		return FOTA_ERRORS[code] || ('错误码 ' + code);
+		return FOTA_ERRORS[code] || ('Код ошибки ' + code);
 	};
 
 	/*

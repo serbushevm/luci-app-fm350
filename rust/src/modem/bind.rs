@@ -85,12 +85,12 @@ impl BindState {
     /// 面向用户的解释文本，日志与状态页共用一份，避免各处各写一套话术。
     pub fn explain(&self) -> &'static str {
         match self.verdict() {
-            "host" => "数据通道已绑定到主机侧（M-RNDIS / M-MBIM）",
+            "host" => "Канал данных привязан к хосту (M-RNDIS / M-MBIM)",
             "ccmni-only" => {
-                "数据通道被绑定到 M-CCMNI：数据去了模组自身 AP 域的 ccmni，主机侧拿不到地址"
+                "Канал данных привязан к M-CCMNI: данные уходят в ccmni домена AP самого модема, хост не получает адрес"
             }
-            "none" => "没有任何 L2P 处于绑定态，数据通道未建立",
-            _ => "未能解析 AT+EMBIND 回显，数据通道方向未知",
+            "none" => "Ни один L2P не находится в состоянии привязки, канал данных не установлен",
+            _ => "Не удалось разобрать ответ AT+EMBIND, направление канала данных неизвестно",
         }
     }
 }
@@ -156,7 +156,11 @@ pub fn rebind_to_host(at: &AtHandle, cfg: &Config, cid: u32) -> AtResult<String>
     let mut log = Vec::new();
     let before = read(at, cfg);
     if let Some(b) = &before {
-        log.push(format!("改绑前: {}（{}）", b.verdict(), b.explain()));
+        log.push(format!(
+            "До перепривязки: {} ({})",
+            b.verdict(),
+            b.explain()
+        ));
     }
 
     if before.as_ref().map(|b| b.ccmni_bound()).unwrap_or(false) {
@@ -177,12 +181,12 @@ pub fn rebind_to_host(at: &AtHandle, cfg: &Config, cid: u32) -> AtResult<String>
     let after = read(at, cfg);
     let verdict = after.as_ref().map(|b| b.verdict()).unwrap_or("unknown");
     log.push(format!(
-        "改绑后: {}（{}）",
+        "После перепривязки: {} ({})",
         verdict,
         after
             .as_ref()
             .map(|b| b.explain())
-            .unwrap_or("回显不可解析")
+            .unwrap_or("ответ не разбирается")
     ));
     if verdict != "host" {
         return Err(log.join("\n"));

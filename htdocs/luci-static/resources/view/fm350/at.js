@@ -6,65 +6,65 @@
 /* 常用指令分组与快捷入口（均为只读或安全查询操作） */
 var PRESET_GROUPS = [
 	{
-		group: _('基础信息'),
+		group: _('Основная информация'),
 		items: [
-			{ label: _('模组信息'), cmd: 'ATI' },
-			{ label: _('USB 模式'), cmd: 'AT+GTUSBMODE?' },
+			{ label: _('Информация о модеме'), cmd: 'ATI' },
+			{ label: _('Режим USB'), cmd: 'AT+GTUSBMODE?' },
 			/* 手册 18.3 仅定义写形式 `+GTSENRDTEMP=<sensor_id>`，无 `?` 读形式；
 			   发 `AT+GTSENRDTEMP?` 会返回 +CME ERROR: phone failure。
 			   <sensor_id> = 0 表示一次返回全部传感器读数。 */
-			{ label: _('模组温度'), cmd: 'AT+GTSENRDTEMP=0' },
-			{ label: _('读取 IMEI (只读)'), cmd: 'AT+EGMREXT=0,7' },
+			{ label: _('Температура модема'), cmd: 'AT+GTSENRDTEMP=0' },
+			{ label: _('Чтение IMEI (только чтение)'), cmd: 'AT+EGMREXT=0,7' },
 			/* 手册 §3.15：读形式就是 `+SIMTYPE?`，回 `+SIMTYPE: <value>`。 */
-			{ label: _('SIM 卡类型'), cmd: 'AT+SIMTYPE?' },
+			{ label: _('Тип SIM'), cmd: 'AT+SIMTYPE?' },
 			/* 手册 §3.10：执行形式与读形式等价，回 `+CNUM: [<alpha>],<number>,<type>…`。
 			   未写卡时可能直接回 ERROR，属正常现象。 */
-			{ label: _('本机号码 (MSISDN)'), cmd: 'AT+CNUM' },
+			{ label: _('Собственный номер (MSISDN)'), cmd: 'AT+CNUM' },
 			/* 手册 §3.20：一次回 AP 与 MD 两条基线版本，报障时必附。 */
-			{ label: _('基线版本 (AP/MD)'), cmd: 'AT+GTBASELINEVER?' }
+			{ label: _('Версия базовой сборки (AP/MD)'), cmd: 'AT+GTBASELINEVER?' }
 		]
 	},
 	{
 		/* 本组全部为只读查询（`AT+GTZONERDMAXTEMP=0` 虽带 `=`，但语义上
 		   与已在用的 `AT+GTSENRDTEMP=0` 同类，是「读全部」而不是写配置），
 		   用于拨号失败 / 脱网 / 限速类问题的第一轮定位。 */
-		group: _('诊断与排障'),
+		group: _('Диагностика и устранение неполадок'),
 		items: [
 			/* 手册 §20.1.2：执行形式，回 `+CEER: <category>[,<cause>,<description>]`。
 			   拨号失败时这是**最有价值的单条命令** —— +CME ERROR 往往只给
 			   「phone failure」，而 CEER 能给出网络侧拒绍的具体原因码。 */
-			{ label: _('扩展错误报告 (拨号失败根因)'), cmd: 'AT+CEER' },
+			{ label: _('Расширенный отчёт об ошибках (причина сбоя подключения)'), cmd: 'AT+CEER' },
 			/* 手册 §12.2.2：`+CGATT: <state>`，0 = 未附着、1 = 已附着。
 			   未附着时 PDP 激活必然失败，应先查这一条。 */
-			{ label: _('分组域附着状态'), cmd: 'AT+CGATT?' },
+			{ label: _('Состояние attach (пакетный домен)'), cmd: 'AT+CGATT?' },
 			/* 手册 §11.1.9：`+CEMODE: <mode>`，UE 的 EPS 工作模式。 */
-			{ label: _('EPS 工作模式'), cmd: 'AT+CEMODE?' },
+			{ label: _('Режим работы EPS'), cmd: 'AT+CEMODE?' },
 			/* 手册 §11.1.11：`+ERAT:<Act>,<GPRS status>,<RAT mode>,<prefer_rat>`。
 			   注意：手册明写 `<prefer_rat>` 为 **ignore（3GPP RAT 下被丢弃）**，
 			   不能用它验证 AT+EPRATL 的优先制式是否生效（生效值请读 AT+EPRATL?）；
 			   本命令只能看到 <RAT mode> 反映的当前 RAT 模式配置。 */
-			{ label: _('当前 RAT 模式与 GPRS 状态'), cmd: 'AT+ERAT?' },
+			{ label: _('Текущий режим RAT и состояние GPRS'), cmd: 'AT+ERAT?' },
 			/* 手册 §18.4：`=<zone_id>`，0 = 一次回全部五个热区
 			   （1 CPU、2 PA1、3 PA2、4 Transceiver、5 PMIC）的历史最高温。
 			   与 AT+GTSENRDTEMP=0（瞬时温度）互补，降频/限速排障必看。 */
-			{ label: _('热区历史最高温'), cmd: 'AT+GTZONERDMAXTEMP=0' }
+			{ label: _('Исторический максимум температуры зоны нагрева'), cmd: 'AT+GTZONERDMAXTEMP=0' }
 		]
 	},
 	{
-		group: _('网络与注册'),
+		group: _('Сеть и регистрация'),
 		items: [
-			{ label: _('信号强度'), cmd: 'AT+CSQ' },
-			{ label: _('扩展信号'), cmd: 'AT+CESQ' },
-			{ label: _('网络注册'), cmd: 'AT+CEREG?' },
-			{ label: _('运营商查询'), cmd: 'AT+COPS?' }
+			{ label: _('Уровень сигнала'), cmd: 'AT+CSQ' },
+			{ label: _('Расширенные показатели сигнала'), cmd: 'AT+CESQ' },
+			{ label: _('Регистрация в сети'), cmd: 'AT+CEREG?' },
+			{ label: _('Запрос оператора'), cmd: 'AT+COPS?' }
 		]
 	},
 	{
-		group: _('PDP 与路由'),
+		group: _('PDP и маршрутизация'),
 		items: [
-			{ label: _('PDP 上下文'), cmd: 'AT+CGDCONT?' },
-			{ label: _('PDP 激活状态'), cmd: 'AT+CGACT?' },
-			{ label: _('分配 IP 地址'), cmd: 'AT+CGPADDR=1' },
+			{ label: _('Контексты PDP'), cmd: 'AT+CGDCONT?' },
+			{ label: _('Состояние активации PDP'), cmd: 'AT+CGACT?' },
+			{ label: _('Выделенные IP-адреса'), cmd: 'AT+CGPADDR=1' },
 			/* 手册 §12.2.10：`+CGCONTRDP` 执行形式回 <cid>,<bearer_id>,<apn>,
 			   <local_addr and subnet_mask>,<gw_addr>,<DNS>,
 			   <IM_CN_Signalling_Flag>,<IPv4_MTU>。查询 IP 地址时比 CGPADDR
@@ -72,32 +72,32 @@ var PRESET_GROUPS = [
 			   （IM_CN_Signalling_Flag=1）。
 			   注意：实机 `AT+CGPADDR?` 读形式不支持（+CME ERROR: 5378），
 			   查询地址一律用手册定义的执行形式 `AT+CGPADDR=<cid>`。 */
-			{ label: _('查询 IP 地址与承载参数'), cmd: 'AT+CGCONTRDP=1' },
+			{ label: _('IP-адреса и параметры канала'), cmd: 'AT+CGCONTRDP=1' },
 			/* 厂商私有命令，AT 手册未收录。实机证实主机侧查询只读到标志位：
 			   外部 AT 下发 AT+EMBIND=1,"M-RNDIS",1 虽回 OK，MD 内部 RNDIS
 			   实例并未绑定（RX 恒 0）。此处仅供观测，不能当作绑定成功判据。 */
-			{ label: _('RNDIS 绑定标志位（仅观测）'), cmd: 'AT+EMBIND?' }
+			{ label: _('Флаг привязки RNDIS (только наблюдение)'), cmd: 'AT+EMBIND?' }
 		]
 	},
 	{
-		group: _('射频与小区'),
+		group: _('Радиочасть и соты'),
 		items: [
-			{ label: _('小区与邻区'), cmd: 'AT+GTCCINFO?' },
-			{ label: _('载波聚合'), cmd: 'AT+GTCAINFO?' },
-			{ label: _('锁频段状态'), cmd: 'AT+GTACT?' },
+			{ label: _('Обслуживающая сота и соседние соты'), cmd: 'AT+GTCCINFO?' },
+			{ label: _('Агрегация несущих'), cmd: 'AT+GTCAINFO?' },
+			{ label: _('Состояние блокировки диапазонов'), cmd: 'AT+GTACT?' },
 			/* 上面那条回的是「当前已配置的锁定」（形如 20,6,3,…,101,102,…）；
 			   本条是**测试形式**，手册 §11.1.14 定义它依次给出九组候选列表：
 			   supported <Rat>s / <PreferredAct1>s / <PreferredAct2>s / <gsm_band>s /
 			   <umts_band>s / <lte_band>s / <cdma_band>s / <evdo_band>s / <nr_band>s。
 			   想知道「本机到底支持哪些频段」要看这一条，不是上一条。只读，安全。 */
-			{ label: _('频段候选表（支持哪些频段）'), cmd: 'AT+GTACT=?' },
+			{ label: _('Поддерживаемые диапазоны'), cmd: 'AT+GTACT=?' },
 			/* 手册 11.1.13 未列 `?` 形式，但实机（FM350-GL）支持：
 			   `AT+EPRATL?` 回读 `+EPRATL:<num>,<rat…>`，如 `2,128,4` = NR 优先于 LTE。 */
-			{ label: _('优先制式'), cmd: 'AT+EPRATL?' },
-			{ label: _('锁小区状态'), cmd: 'AT+EMMCHLCK?' },
+			{ label: _('Приоритетный режим сети'), cmd: 'AT+EPRATL?' },
+			{ label: _('Состояние блокировки соты'), cmd: 'AT+EMMCHLCK?' },
 			/* 手册 §3.14：执行形式，逐行回本固件**实际支持的全部 AT 命令**。
 			   排查「某条命令到底存不存在」时这是唯一权威依据，比任何手册都准。 */
-			{ label: _('列出固件支持的全部命令'), cmd: 'AT+CLAC' }
+			{ label: _('Список всех команд, поддерживаемых прошивкой'), cmd: 'AT+CLAC' }
 		]
 	}
 ];
@@ -636,13 +636,13 @@ return view.extend({
 			E('div', { 'class': 'fm350-hero-left' }, [
 				E('div', { 'class': 'fm350-hero-avatar' }, [ SVG_ICONS.terminal() ]),
 				E('div', { 'class': 'fm350-hero-meta' }, [
-					E('h2', {}, [ _('AT 交互终端'), E('span', { 'style': 'font-size:0.8rem; font-weight:600; color:#64748b;' }, 'Serial CLI') ]),
-					E('p', {}, _('经由 fm350d 守护进程与独占 AT 串口交互 · 支持方向键历史翻阅'))
+					E('h2', {}, [ _('Интерактивный терминал AT'), E('span', { 'style': 'font-size:0.8rem; font-weight:600; color:#64748b;' }, 'Serial CLI') ]),
+					E('p', {}, _('Обмен через демон fm350d через эксклюзивный AT-порт · история команд по стрелкам ↑ / ↓'))
 				])
 			]),
 			E('div', { 'class': 'fm350-hero-status-pill' }, [
 				E('span', { 'style': 'width:8px; height:8px; border-radius:50%; background:#10b981;' }),
-				_('通道就绪 · 排他独占')
+				_('Канал готов · исключительный захват')
 			])
 		]);
 		wrap.appendChild(heroBanner);
@@ -651,15 +651,15 @@ return view.extend({
 		var secNotice = E('div', { 'class': 'fm350-security-notice' }, [
 			E('div', { 'class': 'fm350-sec-icon-wrap' }, [ SVG_ICONS.shieldSecurity() ]),
 			E('div', { 'class': 'fm350-sec-content' }, [
-				E('strong', {}, _('安全沙箱保护机制：')),
-				_('IMEI / 串号写入类指令（如 AT+EGMREXT=1,*、AT+EGMR=1,*、AT+SIMEI=*、AT+CGSN=*）由网关防护策略默认拦截。'
-					+ '如需维护原厂串号，请至「服务设置」中开启写入开关并使用受控专用接口操作。')
+				E('strong', {}, _('Защитный механизм (песочница): ')),
+				_('Команды записи IMEI / серийного номера (например, AT+EGMREXT=1,*, AT+EGMR=1,*, AT+SIMEI=*, AT+CGSN=*) по умолчанию блокируются защитной политикой шлюза. '
+					+ 'Для восстановления заводского IMEI включите разрешение записи в разделе «Настройки службы» и используйте контролируемый специальный интерфейс.')
 			])
 		]);
 
 		/* ---------------- 三、终端屏幕构建 ---------------- */
 		var termViewport = E('div', { 'class': 'fm350-terminal-viewport' }, [
-			E('span', { 'class': 'fm350-term-wait' }, _('等待输入 AT 指令…（回车发送，键盘 ↑ / ↓ 可快速调用历史指令）'))
+			E('span', { 'class': 'fm350-term-wait' }, _('Ожидание команды AT… (Enter — отправить, ↑ / ↓ — вызов команд из истории)'))
 		]);
 
 		function append(line, type) {
@@ -701,9 +701,9 @@ return view.extend({
 				ev.preventDefault();
 				termViewport.innerHTML = '';
 				pristine = true;
-				append(_('控制台屏幕已清空。等待输入指令…'), 'wait');
+				append(_('Экран консоли очищен. Ожидание команды…'), 'wait');
 			}
-		}, [ SVG_ICONS.clear(), _('清屏') ]);
+		}, [ SVG_ICONS.clear(), _('Очистить') ]);
 
 		var btnCopy = E('button', {
 			'class': 'fm350-term-act-btn',
@@ -712,13 +712,13 @@ return view.extend({
 				var text = termViewport.innerText;
 				if (navigator.clipboard && navigator.clipboard.writeText) {
 					navigator.clipboard.writeText(text).then(function() {
-						ui.addNotification(null, E('p', _('终端回显内容已成功复制到剪贴板')), 'info');
+						ui.addNotification(null, E('p', _('Вывод терминала скопирован в буфер обмена')), 'info');
 					});
 				} else {
-					ui.addNotification(null, E('p', _('浏览器限制，未能直接访问剪贴板')), 'warning');
+					ui.addNotification(null, E('p', _('Из-за ограничений браузера нет прямого доступа к буферу обмена')), 'warning');
 				}
 			}
-		}, [ SVG_ICONS.copy(), _('复制回显') ]);
+		}, [ SVG_ICONS.copy(), _('Копировать вывод') ]);
 
 		var termCard = E('div', { 'class': 'fm350-terminal-card' }, [
 			E('div', { 'class': 'fm350-terminal-header' }, [
@@ -739,7 +739,7 @@ return view.extend({
 		var input = E('input', {
 			'class': 'fm350-at-input',
 			'type': 'text',
-			'placeholder': _('输入 AT 指令，如 AT+CSQ、ATI'),
+			'placeholder': _('Введите команду AT, например AT+CSQ или ATI'),
 			'autocomplete': 'off',
 			'spellcheck': 'false'
 		});
@@ -750,7 +750,7 @@ return view.extend({
 				ev.preventDefault();
 				run(input.value.trim());
 			}
-		}, [ SVG_ICONS.play(), _('下发执行 (Enter)') ]);
+		}, [ SVG_ICONS.play(), _('Выполнить (Enter)') ]);
 
 		function run(cmd) {
 			if (!cmd) return;
@@ -770,13 +770,13 @@ return view.extend({
 					var outStr = String(res.value || '').replace(/\r/g, '').trim();
 					append(outStr || 'OK');
 				} else {
-					append(_('执行错误：') + ((res && res.error) || _('未知异常')), 'err');
+					append(_('Ошибка выполнения: ') + ((res && res.error) || _('неизвестная ошибка')), 'err');
 				}
 				input.value = '';
 				input.focus();
 			}).catch(function(e) {
 				btnRun.disabled = false;
-				append(_('RPC 通信错误：') + e, 'err');
+				append(_('Ошибка связи RPC: ') + e, 'err');
 				input.focus();
 			});
 		}
@@ -837,8 +837,8 @@ return view.extend({
 
 		var presetsCard = E('div', { 'class': 'fm350-presets-card' }, [
 			E('div', { 'class': 'fm350-presets-title' }, [
-				E('span', { 'class': 'fm350-title-with-icon' }, [ SVG_ICONS.commands(), _('常用 AT 指令快捷库') ]),
-				E('span', { 'style': 'font-size:0.75rem; color:#94a3b8; font-weight:normal;' }, _('点击即刻填入并执行'))
+				E('span', { 'class': 'fm350-title-with-icon' }, [ SVG_ICONS.commands(), _('Быстрые команды AT') ]),
+				E('span', { 'style': 'font-size:0.75rem; color:#94a3b8; font-weight:normal;' }, _('Нажмите, чтобы подставить и выполнить'))
 			]),
 			E('div', { 'class': 'fm350-group-grid' }, groupCols)
 		]);
@@ -850,10 +850,10 @@ return view.extend({
 		 * 开关写 UCI sshfwd_enable，daemon 下一轮巡检（≤15s+poll）自动应用。 */
 		var sfState = E('span', {
 			'style': 'font-size:0.78rem; font-weight:600; margin-left:auto; color:#94a3b8;'
-		}, _('读取中…'));
+		}, _('Загрузка…'));
 		var sfBody = E('div', {
 			'style': 'font-size:0.85rem; line-height:1.8;'
-		}, E('span', { 'style': 'color:#94a3b8;' }, _('正在从守护进程读取转发状态…')));
+		}, E('span', { 'style': 'color:#94a3b8;' }, _('Чтение состояния перенаправления от демона…')));
 		var sfActions = E('div', {
 			'style': 'margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;'
 		});
@@ -864,32 +864,32 @@ return view.extend({
 			'style': 'margin-top:8px; padding:8px 10px; background:var(--fm-term-bg); color:#7dd3a8;'
 				+ ' font-family:ui-monospace,Menlo,Consolas,monospace; font-size:0.78rem; line-height:1.55;'
 				+ ' border-radius:10px; max-height:220px; overflow:auto; white-space:pre-wrap; word-break:break-all;'
-		}, _('输出将显示在这里。'));
+		}, _('Вывод появится здесь.'));
 		var mdInput = E('input', {
 			'class': 'fm350-at-input',
 			'type': 'text',
-			'placeholder': _('模组 shell 命令（如 uname -a / ls /etc/init.d/）'),
+			'placeholder': _('Команда shell модема (например, uname -a или ls /etc/init.d/)'),
 			'autocomplete': 'off',
 			'spellcheck': 'false'
 		});
-		var mdRun = sfBtn(_('执行'), '#2563eb', function() {
+		var mdRun = sfBtn(_('Выполнить'), '#2563eb', function() {
 			var cmd = mdInput.value.trim();
 			if (!cmd) return;
 			mdRun.disabled = true;
 			sfSet(mdOut, [ E('span', { 'style': 'color:#94a3b8;' }, '[' + mdChan + '] ' + cmd + ' …') ]);
 			api.modexec(mdChan, cmd).then(function(res) {
 				mdRun.disabled = false;
-				var text = (res && res.ok) ? (res.value || _('（无输出）'))
-					: _('执行失败：') + ((res && res.error) || _('未知错误'));
+				var text = (res && res.ok) ? (res.value || _('(нет вывода)'))
+					: _('Ошибка выполнения: ') + ((res && res.error) || _('неизвестная ошибка'));
 				mdOut.textContent = '[' + mdChan + '] $ ' + cmd + '\n' + String(text).replace(/\r/g, '');
 				mdOut.scrollTop = mdOut.scrollHeight;
 			});
 		});
-		var mdKeyBtn = sfBtn(_('注入 SSH 公钥'), '#d97706', function() {
+		var mdKeyBtn = sfBtn(_('Внедрить открытый ключ SSH'), '#d97706', function() {
 			mdKeyBtn.disabled = true;
 			api.sshBootstrap().then(function(res) {
 				mdKeyBtn.disabled = false;
-				api.notify(res, _('公钥已注入模组 dropbear（幂等）'));
+				api.notify(res, _('Открытый ключ внедрён в dropbear модема (идемпотентно)'));
 			});
 		});
 		var mdChan = 'adb';
@@ -911,21 +911,21 @@ return view.extend({
 		var mdOps = E('div', {
 			'style': 'margin-top:14px; padding-top:12px; border-top:1px solid rgba(148,163,184,0.25);'
 		}, [
-			E('div', { 'style': 'font-weight:600; margin-bottom:8px;' }, _('模组命令操作台（ADB / SSH）')),
+			E('div', { 'style': 'font-weight:600; margin-bottom:8px;' }, _('Консоль команд модема (ADB / SSH)')),
 			E('div', { 'style': 'display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;' }, [
-				mdChanBtn('adb', _('ADB 通道'), '#2563eb'),
-				mdChanBtn('ssh', _('SSH 通道'), '#16a34a'),
+				mdChanBtn('adb', _('Канал ADB'), '#2563eb'),
+				mdChanBtn('ssh', _('Канал SSH'), '#16a34a'),
 				mdKeyBtn
 			]),
 			E('div', { 'class': 'fm350-input-card' }, [ mdInput, mdRun ]),
 			mdOut,
 			E('div', { 'style': 'font-size:0.72rem; color:#94a3b8; margin-top:6px;' },
-				_('ADB 通道走 USB 直连；SSH 通道走转发链（首次使用需注入公钥）。命令在模组内以 root 执行，请勿触碰 IMEI / NV 项。'))
+				_('Канал ADB работает напрямую через USB; канал SSH — через цепочку перенаправления (при первом использовании нужно внедрить открытый ключ). Команды выполняются в модеме от root — не трогайте IMEI / элементы NV.'))
 		]);
 
 		wrap.appendChild(E('div', { 'class': 'fm350-presets-card' }, [
 			E('div', { 'class': 'fm350-presets-title' }, [
-				E('span', { 'class': 'fm350-title-with-icon' }, [ SVG_ICONS.link(), _('模组 SSH 转发（ADB 通道）') ]),
+				E('span', { 'class': 'fm350-title-with-icon' }, [ SVG_ICONS.link(), _('SSH-перенаправление модема (канал ADB)') ]),
 				sfState
 			]),
 			sfBody,
@@ -949,7 +949,7 @@ return view.extend({
 		function sfRefresh() {
 			api.sshfwd().then(function(res) {
 				drawSshfwd(res && res.ok ? (res.value || {}) : null,
-					res && res.ok ? '' : ((res && res.error) || _('后端无响应')));
+					res && res.ok ? '' : ((res && res.error) || _('Бэкенд не отвечает')));
 			});
 		}
 
@@ -967,54 +967,54 @@ return view.extend({
 			}
 
 			if (error || !sf) {
-				sfSet(sfState, [ tag(_('不可用'), 'bad') ]);
-				sfSet(sfBody, [ E('span', { 'style': 'color:#dc2626;' }, _('后端读取失败：') + (error || _('无数据'))) ]);
-				sfSet(sfActions, [ sfBtn(_('重试'), '#2563eb', sfRefresh) ]);
+				sfSet(sfState, [ tag(_('Недоступно'), 'bad') ]);
+				sfSet(sfBody, [ E('span', { 'style': 'color:#dc2626;' }, _('Ошибка чтения из бэкенда: ') + (error || _('нет данных'))) ]);
+				sfSet(sfActions, [ sfBtn(_('Повторить'), '#2563eb', sfRefresh) ]);
 				return;
 			}
 
 			var kind, text;
-			if (!sf.enabled)            { kind = 'muted'; text = _('未启用'); }
-			else if (!sf.supported)     { kind = 'bad';   text = _('环境不支持'); }
-			else if (sf.port_conflict)  { kind = 'bad';   text = _('端口冲突'); }
-			else if (sf.forward_ok && sf.socat_running) { kind = 'good'; text = _('转发正常'); }
-			else if (!sf.adb_online)    { kind = 'warn';  text = _('ADB 离线'); }
-			else                        { kind = 'warn';  text = _('就绪中'); }
+			if (!sf.enabled)            { kind = 'muted'; text = _('Не включено'); }
+			else if (!sf.supported)     { kind = 'bad';   text = _('Среда не поддерживается'); }
+			else if (sf.port_conflict)  { kind = 'bad';   text = _('Конфликт портов'); }
+			else if (sf.forward_ok && sf.socat_running) { kind = 'good'; text = _('Перенаправление работает'); }
+			else if (!sf.adb_online)    { kind = 'warn';  text = _('ADB не в сети'); }
+			else                        { kind = 'warn';  text = _('Подготовка'); }
 			sfSet(sfState, [ tag(text, kind) ]);
 
 			var lines = [];
 			if (!sf.enabled) {
 				lines.push(E('div', {}, _(
-					'启用后，守护进程会把模组内 SSH（dropbear:22）经 USB ADB 通道转发到路由器 LAN，'
-					+ '即可从局域网直连模组 root shell。无 ADB 通道的模组上不产生任何动作。')));
-				lines.push(row(_('LAN 监听端口'), sf.lan_port || 2222));
-				lines.push(row(_('adb forward 端口'), sf.fwd_port || 2223));
+					'После включения демон перенаправит SSH модема (dropbear:22) через канал USB ADB в LAN маршрутизатора, '
+					+ 'что позволит подключаться к root shell модема прямо из локальной сети. На модемах без канала ADB ничего не происходит.')));
+				lines.push(row(_('Порт прослушивания LAN'), sf.lan_port || 2222));
+				lines.push(row(_('Порт adb forward'), sf.fwd_port || 2223));
 			} else {
-				lines.push(row(_('运行环境'), sf.supported ? _('支持（adb / socat 就绪）') : _('缺少 adb 或 socat'), sf.supported ? 'good' : 'bad'));
-				lines.push(row(_('ADB 设备'), sf.adb_online ? _('在线') : _('离线'), sf.adb_online ? 'good' : 'warn'));
-				lines.push(row(_('端口转发'), sf.forward_ok
-					? _('已建立') + ' (tcp:' + (sf.fwd_port || 2223) + ' → 模组 22)'
-					: _('未建立'), sf.forward_ok ? 'good' : 'warn'));
-				lines.push(row(_('LAN 监听'), sf.port_conflict
-					? _('被其它进程占用')
-					: (sf.socat_running ? _('运行中') + ' (0.0.0.0:' + (sf.lan_port || 2222) + ')' : _('未运行')),
+				lines.push(row(_('Окружение'), sf.supported ? _('Поддерживается (adb / socat готовы)') : _('Нет adb или socat'), sf.supported ? 'good' : 'bad'));
+				lines.push(row(_('Устройство ADB'), sf.adb_online ? _('В сети') : _('Не в сети'), sf.adb_online ? 'good' : 'warn'));
+				lines.push(row(_('Перенаправление портов'), sf.forward_ok
+					? _('Установлено') + ' (tcp:' + (sf.fwd_port || 2223) + ' → модем:22)'
+					: _('Не установлено'), sf.forward_ok ? 'good' : 'warn'));
+				lines.push(row(_('Прослушивание LAN'), sf.port_conflict
+					? _('Занят другим процессом')
+					: (sf.socat_running ? _('Работает') + ' (0.0.0.0:' + (sf.lan_port || 2222) + ')' : _('Не запущено')),
 					sf.port_conflict ? 'bad' : (sf.socat_running ? 'good' : 'warn')));
 				if (sf.detail)
 					lines.push(E('div', { 'style': 'color:#94a3b8; margin-top:6px;' }, sf.detail));
 			}
 			sfSet(sfBody, lines);
 
-			var toggleLabel = sf.enabled ? _('停用转发') : _('启用转发');
+			var toggleLabel = sf.enabled ? _('Отключить перенаправление') : _('Включить перенаправление');
 			var toggleTo = sf.enabled ? '0' : '1';
 			var act = [
 				sfBtn(toggleLabel, sf.enabled ? '#dc2626' : '#16a34a', function() {
 					api.set('sshfwd_enable', toggleTo).then(function(res) {
-						api.notify(res, _('已保存，守护进程将在下一轮巡检（约 15 秒内）应用'));
+						api.notify(res, _('Сохранено; демон применит изменение в следующем цикле проверки (в течение ~15 секунд)'));
 						setTimeout(sfRefresh, 8000);
 						setTimeout(sfRefresh, 20000);
 					});
 				}),
-				sfBtn(_('刷新状态'), '#2563eb', sfRefresh)
+				sfBtn(_('Обновить состояние'), '#2563eb', sfRefresh)
 			];
 			sfSet(sfActions, act);
 		}

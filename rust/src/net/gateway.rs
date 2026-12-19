@@ -320,14 +320,14 @@ pub fn dns_matches(cfg: &Config, modem_dns: &[String]) -> Result<(), String> {
         let cur = configured_dns(cfg);
         if !super::dns::same_servers(&cur, &want) {
             return Err(format!(
-                "地址已就位但 DNS 配置缺失（期望 {:?}，uci 实际 {:?}）",
+                "Адрес назначен, но настройка DNS отсутствует (ожидалось {:?}, фактически в uci {:?})",
                 want, cur
             ));
         }
         let (ok_peer, peer) = real(&format!("uci -q get network.{}.peerdns", cfg.iface));
         if ok_peer && peer.trim() != "0" {
             return Err(format!(
-                "network.{}.peerdns 应为 0，实际为 {}",
+                "network.{}.peerdns должен быть 0, фактически {}",
                 cfg.iface,
                 peer.trim()
             ));
@@ -345,7 +345,7 @@ pub fn dns_matches(cfg: &Config, modem_dns: &[String]) -> Result<(), String> {
             };
             if !super::dns::same_servers(&cur6, &want6) {
                 return Err(format!(
-                    "IPv6 子接口 DNS 配置缺失（期望 {:?}，uci 实际 {:?}）",
+                    "В субинтерфейсе IPv6 отсутствует настройка DNS (ожидалось {:?}, фактически в uci {:?})",
                     want6, cur6
                 ));
             }

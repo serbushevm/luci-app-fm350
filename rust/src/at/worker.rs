@@ -123,7 +123,7 @@ impl Slot {
             if let Some((newp, when)) = &self.last_reselect {
                 if when.elapsed() < RESELECT_HOLD && cfg.at_port != *newp {
                     return Err(format!(
-                        "AT 口已自动改选 {}（{} 秒内保持），跳过携带旧配置『{}』的任务",
+                        "AT-порт автоматически переключён на {} (действует {} с); задача со старой конфигурацией «{}» пропущена",
                         newp,
                         RESELECT_HOLD.as_secs(),
                         cfg.at_port
@@ -168,7 +168,7 @@ impl Slot {
                     return Err(self
                         .open_failed_err
                         .clone()
-                        .unwrap_or_else(|| "模组端口暂不可用".into()));
+                        .unwrap_or_else(|| "Порт модема временно недоступен".into()));
                 }
             }
             match AtPort::open(&want, cfg.baudrate, cfg.at_timeout) {
@@ -205,11 +205,11 @@ impl Slot {
                     let reselected = self.reselect_on_silent(cfg);
                     return Err(match reselected {
                         Some(newp) => format!(
-                            "AT 口已自动改选 {} → {}，本次操作中止，请重试",
+                            "AT-порт автоматически переключён {} → {}; операция прервана, повторите попытку",
                             cfg.at_port, newp
                         ),
                         None => format!(
-                            "AT 口 {} 连续 {} 条命令无应答（哑口或模组离线）",
+                            "AT-порт {} не отвечает на {} команд подряд (немой порт или модем не в сети)",
                             cfg.at_port, SILENT_RESELECT_THRESHOLD
                         ),
                     });

@@ -201,7 +201,7 @@ impl PriQueue {
         if waiting >= PRIORITY_CAPS[prio.as_usize()] {
             st.rejected += 1;
             return Err(format!(
-                "AT 请求队列已满（{}，等待 {}/{}）：串口忙或模组无应答，请稍后重试",
+                "Очередь AT-запросов переполнена ({}, в ожидании {}/{}): порт занят или модем не отвечает, повторите попытку позже",
                 prio.name(),
                 waiting,
                 PRIORITY_CAPS[prio.as_usize()]
@@ -372,7 +372,7 @@ mod tests {
             push_at(&q, AtPriority::Low).unwrap();
         }
         let e = push_at(&q, AtPriority::Low).unwrap_err();
-        assert!(e.contains("队列已满"), "{}", e);
+        assert!(e.contains("AT-запросов переполнена"), "{}", e);
         // 其它优先级不受影响
         push_at(&q, AtPriority::Normal).unwrap();
     }

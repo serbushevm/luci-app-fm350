@@ -91,12 +91,12 @@ function ntpStatusNode(t) {
 	var enabled = t.enabled !== false;
 	var warn = !synced && enabled;
 	var title = synced
-		? (_('NTP 已同步') + (t.stale ? _('（结果已过期，正在重试）') : ''))
-		: (enabled ? _('尚未同步（当前回退设备时钟）') : _('NTP 同步已关闭（当前使用设备时钟）'));
+		? (_('NTP синхронизировано') + (t.stale ? _(' (результат устарел, идёт повторная попытка)') : ''))
+		: (enabled ? _('Ещё не синхронизировано (используются часы устройства)') : _('Синхронизация NTP отключена (используются часы устройства)'));
 	if (enabled && t.syncing && !synced)
-		title = _('正在同步 NTP 时间…');
+		title = _('Синхронизация времени по NTP…');
 	var tz = t.timezone || 'Asia/Shanghai';
-	var tzSource = (t.timezoneSource === 'system') ? _('系统时区') : _('默认北京时间');
+	var tzSource = (t.timezoneSource === 'system') ? _('Системный часовой пояс') : _('Пекинское время (по умолчанию)');
 	var stateClass = synced ? 'is-ok' : (enabled ? 'is-warn' : 'is-off');
 
 	function kv(label, val, opts) {
@@ -108,19 +108,19 @@ function ntpStatusNode(t) {
 	}
 
 	var rows = [
-		kv(_('当前时间'), fmtBackendTime(t.nowMs, t), { mono: true }),
-		kv(_('时区'), tz + '（' + tzSource + '）'),
-		kv(_('时间来源'), t.source === 'ntp' ? 'NTP' : _('设备时钟'))
+		kv(_('Текущее время'), fmtBackendTime(t.nowMs, t), { mono: true }),
+		kv(_('Часовой пояс'), tz + ' (' + tzSource + ')'),
+		kv(_('Источник времени'), t.source === 'ntp' ? 'NTP' : _('Часы устройства'))
 	];
 	if (synced) {
-		rows.push(kv(_('服务器'), t.server || '-', { mono: true }));
-		rows.push(kv(_('偏差'), fmtOffsetMs(t.offsetMs), { mono: true }));
-		rows.push(kv(_('往返'), typeof t.rttMs === 'number' ? t.rttMs.toFixed(1) + ' ms' : '-', { mono: true }));
-		rows.push(kv(_('层级'), String(t.stratum || '-')));
-		rows.push(kv(_('最近同步'), fmtBackendTime(t.lastSyncAtMs, t), { mono: true, error: false }));
+		rows.push(kv(_('Сервер'), t.server || '-', { mono: true }));
+		rows.push(kv(_('Смещение'), fmtOffsetMs(t.offsetMs), { mono: true }));
+		rows.push(kv(_('Задержка (RTT)'), typeof t.rttMs === 'number' ? t.rttMs.toFixed(1) + ' ms' : '-', { mono: true }));
+		rows.push(kv(_('Стратум'), String(t.stratum || '-')));
+		rows.push(kv(_('Последняя синхронизация'), fmtBackendTime(t.lastSyncAtMs, t), { mono: true, error: false }));
 	}
 	if (t.lastError)
-		rows.push(kv(_('最近错误'), t.lastError, { error: true }));
+		rows.push(kv(_('Последняя ошибка'), t.lastError, { error: true }));
 
 	return E('div', { 'class': 'fm350-hold-badge fm350-ntp-status ' + stateClass + (warn || t.lastError ? ' is-warn-style' : '') }, [
 		E('div', { 'class': 'fm350-ntp-head' }, [
@@ -171,13 +171,13 @@ function createRadioSwitch(initial) {
 
 	var stateLabel = E('span', { 'class': 'fm350-switch-state' });
 	var hint = E('span', { 'class': 'fm350-switch-hint' },
-		_('开启＝在线模式，可上网与收发短信；关闭＝飞行模式，停止射频收发，节约功耗并降温'));
+		_('Вкл. = рабочий режим: доступен интернет и SMS; выкл. = режим полёта: приём и передача отключены для экономии энергии и снижения нагрева'));
 	var knob = E('span', { 'class': 'fm350-switch-knob' });
 	var track = E('span', {
 		'class': 'fm350-switch-track',
 		'role': 'switch',
 		'tabindex': '0',
-		'aria-label': _('移动网络')
+		'aria-label': _('Мобильная сеть')
 	}, [ knob ]);
 
 	function paint() {
@@ -193,15 +193,15 @@ function createRadioSwitch(initial) {
 		stateLabel.classList.toggle('is-off', known && !on);
 
 		if (state.busy)
-			stateLabel.textContent = _('正在下发 AT+CFUN 指令，请稍候…');
+			stateLabel.textContent = _('Отправка команды AT+CFUN, подождите…');
 		else if (!known)
 			stateLabel.textContent = state.failed
-				? _('未能读取当前状态（可点击开关尝试恢复在线）')
-				: _('当前状态未知');
+				? _('Не удалось получить текущее состояние (нажмите переключатель, чтобы вернуть режим онлайн)')
+				: _('Текущее состояние неизвестно');
 		else
 			stateLabel.textContent = on
-				? _('在线 · 射频正常收发')
-				: _('飞行模式 · 已停用射频信号');
+				? _('В сети · радиочасть работает')
+				: _('Режим полёта · радиочасть отключена');
 	}
 
 	function toggle() {
@@ -222,15 +222,15 @@ function createRadioSwitch(initial) {
 				state.online = (target === '1');
 				paint();
 				ui.addNotification(null, E('p', target === '1'
-					? _('已切换为在线模式，模组正在重新注册网络，信号稍后恢复')
-					: _('已进入飞行模式，模组已停止收发信号')), 'success');
+					? _('Рабочий режим включён, модем заново регистрируется в сети, сигнал скоро появится')
+					: _('Включён режим полёта, модем прекратил приём и передачу')), 'success');
 			} else {
 				state.online = previous;
 				state.failed = true;
 				paint();
-				ui.addNotification(null, E('p', _('切换失败：')
-					+ ((res && res.error) || _('未知错误'))
-					+ _('。若提示串口被占用，请到「AT 串口管理」确认端口状态')), 'danger');
+				ui.addNotification(null, E('p', _('Ошибка переключения: ')
+					+ ((res && res.error) || _('неизвестная ошибка'))
+					+ _('. Если указано, что порт занят, проверьте его состояние в разделе «Управление AT-портом»')), 'danger');
 			}
 		});
 
@@ -1219,7 +1219,7 @@ return view.extend({
 		var atStats = pdata.stats || {};
 		/* 端口扫描失败原因：用于在 AT 串口管理区给出显式诊断，
 		   而不是让用户面对一个静默的空下拉框 */
-		var portsError = portsRes.ok ? '' : (portsRes.error || _('后端无响应'));
+		var portsError = portsRes.ok ? '' : (portsRes.error || _('Бэкенд не отвечает'));
 		var curPort = pdata.current
 			|| uci.get('fm350', 'main', 'at_port')
 			|| '/dev/ttyUSB1';
@@ -1233,150 +1233,150 @@ return view.extend({
 
 		var m, s, o;
 
-		m = new form.Map('fm350', _('FM350 服务设置'),
-			_('守护进程 fm350d 核心运行参数与硬件交互。除「本地 API 端口」需重启服务生效外，其余修改保存后即时生效。'));
+		m = new form.Map('fm350', _('Настройки службы FM350'),
+			_('Основные параметры работы демона fm350d и взаимодействия с оборудованием. Кроме «Локального порта API» (для него требуется перезапуск службы), изменения применяются сразу после сохранения.'));
 
 		/* ---------------- 一、服务设置 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('守护进程设置'));
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Настройки демона'));
 		s.anonymous = false;
 
-		o = s.option(form.Flag, 'enabled', _('启用守护进程'),
-			_('关闭后将停止后台周期巡检与断线重拨逻辑，LuCI 页面仍可手动下发指令'));
+		o = s.option(form.Flag, 'enabled', _('Включить демон'),
+			_('После отключения фоновые периодические проверки и автопереподключение прекращаются; команды из LuCI по-прежнему можно отправлять вручную'));
 		o.default = '1';
 
-		o = s.option(form.Value, 'poll_interval', _('巡检周期（秒）'),
-			_('守护进程巡检 PDP 驻网状态与补齐默认路由的间隔，最小设定 5 秒'));
+		o = s.option(form.Value, 'poll_interval', _('Интервал проверки (с)'),
+			_('Интервал, с которым демон проверяет состояние PDP и наличие маршрута по умолчанию; минимум 5 секунд'));
 		o.datatype = 'and(uinteger,min(5))';
 		o.default = '30';
 
-		o = s.option(form.Value, 'api_port', _('本地 API 端口'),
-			_('仅监听 127.0.0.1 供 rpcd ucode 代理调用，默认 8766，不对外网及局域网开放'));
+		o = s.option(form.Value, 'api_port', _('Локальный порт API'),
+			_('Слушает только 127.0.0.1 для вызовов от прокси rpcd ucode; по умолчанию 8766; извне и из локальной сети недоступен'));
 		o.datatype = 'and(port,min(1))';
 		o.default = '8766';
 
 		/* ---------------- 一之二、蜂窝接口与网关 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('蜂窝接口与网关'));
-		s.description = _('RNDIS 数据通道不提供 DHCP，IPv4 由守护静态配置。默认 auto 模式会'
-			+ '按同网段 .1 推导网关并实测其 ARP 是否可解析：可达则按「/24 + 网关」下发默认路由，'
-			+ '不可达自动回退到无网关的 onlink 设备路由（旧行为）。'
-			+ '无网关方案依赖模组对任意公网 IP 做 ARP 代理，部分运营商下会完全不通。');
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Сотовый интерфейс и шлюз'));
+		s.description = _('Канал данных RNDIS не предоставляет DHCP, IPv4 настраивается демоном статически. Режим auto по умолчанию '
+			+ 'определяет шлюз .1 в той же подсети и проверяет по ARP, разрешается ли он: если доступен, маршрут по умолчанию задаётся как «/24 + шлюз», '
+			+ 'если недоступен — выполняется откат к маршруту на устройство без шлюза, onlink (прежнее поведение). '
+			+ 'Вариант без шлюза полагается на ARP-прокси модема для любого публичного IP; у некоторых операторов он полностью не работает.');
 		s.anonymous = false;
 
-		o = s.option(form.ListValue, 'gateway_mode', _('网关模式'),
-			_('auto：推导并实测同网段 .1 网关，失败自动回退；static：使用下方指定网关；off：不使用网关（/32 + onlink 直连）'));
-		o.value('auto', _('auto（自动推导并实测）'));
-		o.value('static', _('static（指定网关）'));
-		o.value('off', _('off（无网关 onlink 直连）'));
+		o = s.option(form.ListValue, 'gateway_mode', _('Режим шлюза'),
+			_('auto: определить и проверить шлюз .1 в той же подсети, при неудаче — откат; static: использовать указанный ниже шлюз; off: без шлюза (/32 + onlink)'));
+		o.value('auto', _('auto (автоопределение с проверкой)'));
+		o.value('static', _('static (заданный шлюз)'));
+		o.value('off', _('off (без шлюза, onlink)'));
 		o.default = 'auto';
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'gateway', _('静态网关'),
-			_('gateway_mode=static 时必填；auto 模式实测成功后会把实际网关回写到此处，便于排查'));
+		o = s.option(form.Value, 'gateway', _('Статический шлюз'),
+			_('Обязательно при gateway_mode=static; в режиме auto после успешной проверки фактический шлюз записывается сюда для удобства диагностики'));
 		o.datatype = 'ip4addr';
 		o.depends('gateway_mode', 'static');
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'netmask', _('子网掩码'),
-			_('留空表示由网关模式决定：有网关取 255.255.255.0，无网关取 255.255.255.255'));
+		o = s.option(form.Value, 'netmask', _('Маска подсети'),
+			_('Пусто = определяется режимом шлюза: с шлюзом 255.255.255.0, без шлюза 255.255.255.255'));
 		o.datatype = 'ip4addr';
 		o.rmempty = true;
 
-		o = s.option(form.Flag, 'data_guard', _('数据面健康巡检与自愈'),
-			_('网卡出现「tx_errors 持续上涨而 tx_packets 不动」（RNDIS 数据端点 stall）时，'
-				+ '按「复位数据网卡 → 重新拨号 → 重启模组」三级依次恢复，各级之间冷却 5 分钟'));
+		o = s.option(form.Flag, 'data_guard', _('Контроль и самовосстановление канала данных'),
+			_('Если у сетевого интерфейса «tx_errors постоянно растут, а tx_packets стоят» (stall конечной точки данных RNDIS), '
+				+ 'поочерёдно применяются три ступени: «сброс сетевого интерфейса → переподключение → перезагрузка модема» с паузой 5 минут между ступенями'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'data_guard_rounds', _('自愈触发轮数'),
-			_('连续多少轮判定数据面无进展才触发自愈，最小 1 轮'));
+		o = s.option(form.Value, 'data_guard_rounds', _('Циклов до самовосстановления'),
+			_('Сколько циклов подряд без прогресса по каналу данных требуется для запуска самовосстановления; минимум 1'));
 		o.datatype = 'and(uinteger,min(1))';
 		o.default = '3';
 		o.depends('data_guard', '1');
 
-		o = s.option(form.ListValue, 'unbound_policy', _('RNDIS 未绑定时的自愈策略'),
-			_('模组侧「TX 持续增长、rx_packets 恒为 0」说明 RNDIS 未绑定到 PDN。'
-				+ '已刷配套固件（atproxy 2.3.0）时模组内部会自动完成绑定；'
-				+ '没有配套固件的设备不能永久停止主机侧自愈，否则真实故障也不再尝试恢复。'
-				+ '三种策略下 IPv6 子接口维护都会被抑制，不产生周期性抖动'));
-		o.value('auto', _('auto（等待配套固件绑定，超时自动恢复自愈，推荐）'));
-		o.value('assisted', _('assisted（已刷配套固件，持续抑制主机侧自愈）'));
-		o.value('legacy', _('legacy（未刷配套固件，保留主机侧分级自愈）'));
+		o = s.option(form.ListValue, 'unbound_policy', _('Самовосстановление при непривязанном RNDIS'),
+			_('Если на стороне модема «TX постоянно растёт, а rx_packets всегда 0», значит RNDIS не привязан к PDN. '
+				+ 'С сопутствующей прошивкой (atproxy 2.3.0) привязка выполняется внутри модема автоматически; '
+				+ 'без неё нельзя навсегда отключать самовосстановление на стороне хоста, иначе реальные сбои тоже перестанут устраняться. '
+				+ 'При любой из трёх стратегий обслуживание субинтерфейса IPv6 подавляется, без периодических колебаний'));
+		o.value('auto', _('auto (ждать привязки сопутствующей прошивкой, по тайм-ауту вернуть самовосстановление; рекомендуется)'));
+		o.value('assisted', _('assisted (сопутствующая прошивка есть, постоянно подавлять самовосстановление хоста)'));
+		o.value('legacy', _('legacy (без сопутствующей прошивки, сохранить ступенчатое самовосстановление хоста)'));
 		o.default = 'auto';
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'unbound_fallback_secs', _('配套固件等待时长（秒）'),
-			_('仅 auto 生效：抑制主机侧自愈、等待模组内部完成绑定的时长。'
-				+ '超时后自动恢复主机侧分级自愈并打印告警，确保未刷配套固件的设备不会永久躺平'));
+		o = s.option(form.Value, 'unbound_fallback_secs', _('Ожидание сопутствующей прошивки (с)'),
+			_('Только для auto: время, в течение которого самовосстановление хоста подавляется в ожидании привязки внутри модема. '
+				+ 'По истечении времени ступенчатое самовосстановление хоста включается обратно с записью предупреждения, чтобы устройства без сопутствующей прошивки не оставались пассивными навсегда'));
 		o.datatype = 'uinteger';
 		o.validate = function(section_id, value) {
 			var n = parseInt(value, 10);
 			if (/^\d+$/.test(value) && n >= 30 && n <= 3600)
 				return true;
-			return _('请输入 30-3600 的整数秒数');
+			return _('Введите целое число секунд от 30 до 3600');
 		};
 		o.default = '600';
 		o.rmempty = false;
 		o.depends('unbound_policy', 'auto');
 
 		/* ---------------- 一之三、强制 DNS ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('强制 DNS'));
-		s.description = _('拨号成功后，插件会把下面四组公共 DNS 直接写入自己创建的 '
-			+ 'fm350 / fm350v6 接口，并关闭 peerdns，覆盖运营商通过 AT+GTDNS / '
-			+ 'AT+CGCONTRDP 上报的 DNS。IPv6 DNS 同时写入 dhcp.lan.dns 通告给局域网，'
-			+ '优先由 odhcpd 下发，odhcpd 未运行时由 dnsmasq 兜底。'
-			+ '修改保存后由守护在下一轮巡检自动下发，无需重拨；'
-			+ '关闭开关后则从下次拨号起恢复运营商 DNS；某一项留空则跳过该项。');
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Принудительные DNS'));
+		s.description = _('После успешного подключения плагин записывает четыре указанных ниже публичных DNS напрямую в созданные им '
+			+ 'интерфейсы fm350 / fm350v6 и отключает peerdns, перекрывая DNS, сообщённые оператором через AT+GTDNS / '
+			+ 'AT+CGCONTRDP. DNS IPv6 также записываются в dhcp.lan.dns и анонсируются локальной сети — '
+			+ 'сначала через odhcpd, а если odhcpd не запущен, через dnsmasq. '
+			+ 'Изменения применяются демоном в следующем цикле проверки без переподключения; '
+			+ 'после отключения DNS оператора восстанавливаются со следующего подключения; пустое поле пропускается.');
 		s.anonymous = false;
 
-		o = s.option(form.Flag, 'dns_force', _('启用强制 DNS'),
-			_('关闭后不再覆盖：从下次拨号起沿用模组上报的运营商 DNS'));
+		o = s.option(form.Flag, 'dns_force', _('Включить принудительные DNS'),
+			_('После отключения перекрытие прекращается: со следующего подключения используются DNS оператора, сообщённые модемом'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = s.option(form.Value, 'dns4_primary', _('IPv4 首选 DNS'),
-			_('建议值 119.29.29.29（DNSPod）'));
+		o = s.option(form.Value, 'dns4_primary', _('Основной DNS IPv4'),
+			_('Рекомендуемое значение: 119.29.29.29 (DNSPod)'));
 		o.datatype = 'ip4addr';
 		o.default = '119.29.29.29';
 		o.rmempty = false;
 		o.depends('dns_force', '1');
 
-		o = s.option(form.Value, 'dns4_secondary', _('IPv4 备用 DNS'),
-			_('建议值 223.5.5.5（阿里云）'));
+		o = s.option(form.Value, 'dns4_secondary', _('Резервный DNS IPv4'),
+			_('Рекомендуемое значение: 223.5.5.5 (Alibaba Cloud)'));
 		o.datatype = 'ip4addr';
 		o.default = '223.5.5.5';
 		o.rmempty = false;
 		o.depends('dns_force', '1');
 
-		o = s.option(form.Value, 'dns6_primary', _('IPv6 首选 DNS'),
-			_('建议值 2402:4e00::（DNSPod）'));
+		o = s.option(form.Value, 'dns6_primary', _('Основной DNS IPv6'),
+			_('Рекомендуемое значение: 2402:4e00:: (DNSPod)'));
 		o.datatype = 'ip6addr';
 		o.default = '2402:4e00::';
 		o.rmempty = false;
 		o.depends('dns_force', '1');
 
-		o = s.option(form.Value, 'dns6_secondary', _('IPv6 备用 DNS'),
-			_('建议值 2400:3200::1（阿里云）'));
+		o = s.option(form.Value, 'dns6_secondary', _('Резервный DNS IPv6'),
+			_('Рекомендуемое значение: 2400:3200::1 (Alibaba Cloud)'));
 		o.datatype = 'ip6addr';
 		o.default = '2400:3200::1';
 		o.rmempty = false;
 		o.depends('dns_force', '1');
 
 		/* ---------------- 一之四、权威 NTP 时间同步 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('时间同步（NTP）'));
-		s.description = _('独立的权威时间源：daemon 周期性向 NTP 服务器校准时钟偏移，'
-			+ '短信发件时间、事件与任务时间戳均以此为准；未同步或同步失败时如实回退设备时钟，'
-			+ '不阻塞拨号、巡检与 LuCI。修改保存后下一轮同步周期生效。');
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Синхронизация времени (NTP)'));
+		s.description = _('Независимый источник точного времени: демон периодически сверяет смещение часов с NTP-сервером; '
+			+ 'на него опираются время отправки SMS и метки времени событий и задач. Без синхронизации или при её сбое используются часы устройства, '
+			+ 'подключение, проверки и LuCI не блокируются. Изменения вступают в силу со следующего цикла синхронизации после сохранения.');
 		s.anonymous = false;
 
-		o = s.option(form.Flag, 'ntp_enable', _('启用 NTP 时间同步'),
-			_('关闭后不再发起 NTP 查询，业务时间回退设备时钟'));
+		o = s.option(form.Flag, 'ntp_enable', _('Включить синхронизацию времени по NTP'),
+			_('После отключения запросы NTP не отправляются, для времени в модулях плагина используются часы устройства'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = s.option(form.DynamicList, 'ntp_servers', _('NTP 服务器'),
-			_('按顺序尝试，最多 8 个；支持域名、IP 或 host:port。默认使用 '
-				+ 'ntp.tencent.com、time.cloudflare.com、ntp.aliyun.com'));
-		o.placeholder = _('输入地址后点击 + 添加');
+		o = s.option(form.DynamicList, 'ntp_servers', _('Серверы NTP'),
+			_('Опробуются по порядку, не более 8; допустимы домен, IP или host:port. По умолчанию: '
+				+ 'ntp.tencent.com, time.cloudflare.com, ntp.aliyun.com'));
+		o.placeholder = _('Введите адрес и нажмите +, чтобы добавить');
 		o.default = 'ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com';
 		o.rmempty = false;
 		o.allowduplicates = false;
@@ -1391,7 +1391,7 @@ return view.extend({
 		};
 		o.onchange = function(ev, section_id, value) {
 			if (Array.isArray(value) && value.length > 8)
-				ui.addNotification(_('NTP 服务器最多 8 个，超出部分保存时会被忽略'), 'warning');
+				ui.addNotification(_('Не более 8 серверов NTP; лишние будут проигнорированы при сохранении'), 'warning');
 		};
 		o.write = function(section_id, formvalue) {
 			var items = splitNtpServers(formvalue);
@@ -1410,7 +1410,7 @@ return view.extend({
 				items = splitNtpServers(value);
 			} else if (value != null && String(value).trim() !== '') {
 				if (/[\s,]/.test(String(value).trim()))
-					return _('服务器地址格式非法：') + String(value).trim();
+					return _('Недопустимый формат адреса сервера: ') + String(value).trim();
 				items = splitNtpServers(value);
 			} else {
 				var elem = this.getUIElement(section_id);
@@ -1418,43 +1418,43 @@ return view.extend({
 					? elem.getValue() : this.cfgvalue(section_id));
 			}
 			if (items.length < 1 || items.length > 8)
-				return _('请输入 1-8 个服务器地址');
+				return _('Введите от 1 до 8 адресов серверов');
 			var seen = {};
 			for (var i = 0; i < items.length; i++) {
 				if (seen[items[i]])
-					return _('服务器地址重复：') + items[i];
+					return _('Повторяющийся адрес сервера: ') + items[i];
 				seen[items[i]] = true;
 				if (!/^(\[[0-9A-Fa-f:]+\]|[A-Za-z0-9][A-Za-z0-9.-]*)(:\d{1,5})?$/.test(items[i]))
-					return _('服务器地址格式非法：') + items[i];
+					return _('Недопустимый формат адреса сервера: ') + items[i];
 				var m = /:(\d{1,5})$/.exec(items[i]);
 				if (m && (parseInt(m[1], 10) < 1 || parseInt(m[1], 10) > 65535))
-					return _('端口必须在 1-65535 之间：') + items[i];
+					return _('Порт должен быть в диапазоне 1–65535: ') + items[i];
 			}
 			return true;
 		};
 
-		o = s.option(form.Value, 'ntp_sync_interval', _('同步周期（秒）'),
-			_('60-86400 秒，默认 1800 秒（30 分钟）。启动后立即同步一次，之后按此周期校准'));
+		o = s.option(form.Value, 'ntp_sync_interval', _('Интервал синхронизации (с)'),
+			_('60–86400 с, по умолчанию 1800 с (30 минут). Синхронизация выполняется сразу после запуска, далее — с этим интервалом'));
 		o.datatype = 'and(uinteger,min(60),max(86400))';
 		o.default = '1800';
 		o.rmempty = false;
 		o.depends('ntp_enable', '1');
 
-		o = s.option(form.DummyValue, '_ntp_status', _('当前时间同步状态'));
-		o.description = _('实时读取后端权威时间源快照，不触碰 AT 串口；NTP 同步失败时保留上次偏移量并回退设备时钟');
+		o = s.option(form.DummyValue, '_ntp_status', _('Текущее состояние синхронизации времени'));
+		o.description = _('Снимок источника точного времени бэкенда в реальном времени, AT-порт не затрагивается; при сбое NTP сохраняется последнее смещение и используются часы устройства');
 		o.rawhtml = true;
 		o.cfgvalue = function() { return ntpStatusNode(timeInfo); };
 
-		o = s.option(form.Button, '_btn_ntp_sync', _('手动同步'));
-		o.inputtitle = _('立即同步时间');
+		o = s.option(form.Button, '_btn_ntp_sync', _('Синхронизировать вручную'));
+		o.inputtitle = _('Синхронизировать время сейчас');
 		o.inputstyle = 'apply';
-		o.description = _('请求后端立即执行一轮 NTP 同步（后台 1 秒内响应），完成后自动刷新上方状态');
+		o.description = _('Запросить у бэкенда немедленный цикл синхронизации NTP (ответ в фоне в течение 1 секунды); по завершении состояние выше обновится автоматически');
 		o.onclick = function() {
 			var baseline = timeInfo.lastAttemptAtMs || 0;
 			return api.timeSync().then(function(res) {
 				if (!res || !res.ok) {
 					ui.addNotification(null,
-						E('p', _('同步请求失败：') + ((res && res.error) || _('未知错误'))), 'danger');
+						E('p', _('Ошибка запроса синхронизации: ') + ((res && res.error) || _('неизвестная ошибка'))), 'danger');
 					return;
 				}
 				var tries = 0;
@@ -1467,16 +1467,16 @@ return view.extend({
 						if (t && !t.syncing && t.lastAttemptAtMs > baseline) {
 							if (t.lastError) {
 								ui.addNotification(null,
-									E('p', _('NTP 同步失败：') + t.lastError), 'danger');
+									E('p', _('Сбой синхронизации NTP: ') + t.lastError), 'danger');
 							} else {
 								ui.addNotification(null,
-									E('p', _('NTP 时间同步成功，来源：') + t.server), 'success');
+									E('p', _('Время синхронизировано по NTP, источник: ') + t.server), 'success');
 							}
 							return;
 						}
 						if (tries >= 16) {
 							ui.addNotification(null,
-								E('p', _('已提交同步请求，仍在等待结果，请稍后刷新页面查看')), 'info');
+								E('p', _('Запрос на синхронизацию отправлен, результат ещё ожидается; обновите страницу чуть позже')), 'info');
 							return;
 						}
 						return new Promise(function(resolve) {
@@ -1489,83 +1489,83 @@ return view.extend({
 		};
 
 		/* ---------------- 二、IPv6 接口 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('IPv6 接口'));
-		s.description = _('默认走 dhcpv6 模式：交给 netifd 的 odhcp6c 在用户态收 RA/'
-			+ 'DHCPv6，不受内核 accept_ra 影响，并可把 /64 前缀委派给 LAN。'
-			+ 'ra 模式由内核按运营商 RA 自动配置；static 模式把模组侧地址以 /128 '
-			+ '静态写入；off 不托管 IPv6。修改保存后需重新拨号（或重启服务）才会生效。');
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Интерфейс IPv6'));
+		s.description = _('По умолчанию используется режим dhcpv6: odhcp6c от netifd принимает RA/'
+			+ 'DHCPv6 в пользовательском пространстве, не зависит от accept_ra ядра и может делегировать префикс /64 в LAN. '
+			+ 'Режим ra настраивается ядром автоматически по RA оператора; режим static статически записывает адрес модема с маской /128; '
+			+ 'off — IPv6 не используется. Изменения вступают в силу после переподключения (или перезапуска службы).');
 		s.anonymous = false;
 
-		o = s.option(form.Flag, 'ipv6', _('启用 IPv6 子接口'),
-			_('关闭后不再创建 fm350v6 子接口，蜂窝侧仅使用 IPv4'));
+		o = s.option(form.Flag, 'ipv6', _('Включить субинтерфейс IPv6'),
+			_('После отключения субинтерфейс fm350v6 больше не создаётся, на сотовой стороне используется только IPv4'));
 		o.default = '1';
 		o.rmempty = false;
 
-		o = s.option(form.ListValue, 'v6_mode', _('IPv6 获取方式'),
-			_('dhcpv6：交给 netifd 的 odhcp6c（与主流第三方插件同款，推荐）——'
-				+ 'odhcp6c 在用户态自己收 RA，不受内核 accept_ra 影响，'
-				+ '并可把 /64 前缀委派给 LAN；'
-				+ 'ra：由内核按运营商 RA 自动配置；'
-				+ 'static：把模组侧地址以 /128 静态写入并补无网关默认路由；'
-				+ 'off：不托管 IPv6'));
-		o.value('dhcpv6', _('dhcpv6（交给 odhcp6c，可委派 LAN 前缀）'));
-		o.value('ra', _('ra（内核按运营商 RA 自动配置）'));
-		o.value('static', _('static（模组侧地址静态写入）'));
-		o.value('off', _('off（不托管 IPv6）'));
+		o = s.option(form.ListValue, 'v6_mode', _('Способ получения IPv6'),
+			_('dhcpv6: odhcp6c от netifd (как в большинстве сторонних плагинов; рекомендуется) — '
+				+ 'odhcp6c сам принимает RA в пользовательском пространстве и не зависит от accept_ra ядра '
+				+ 'и может делегировать префикс /64 в LAN; '
+				+ 'ra: ядро настраивается автоматически по RA оператора; '
+				+ 'static: адрес модема статически записывается с маской /128 и добавляется маршрут по умолчанию без шлюза; '
+				+ 'off: IPv6 не используется'));
+		o.value('dhcpv6', _('dhcpv6 (через odhcp6c, возможно делегирование префикса в LAN)'));
+		o.value('ra', _('ra (ядро настраивается по RA оператора)'));
+		o.value('static', _('static (адрес модема записывается статически)'));
+		o.value('off', _('off (IPv6 не используется)'));
 		o.default = 'dhcpv6';
 		o.rmempty = false;
 		o.depends('ipv6', '1');
 
-		o = s.option(form.Value, 'v6_poll_interval', _('IPv6 模组轮询周期（秒）'),
-			_('守护进程会按此周期通过 AT+CGPADDR/AT+CGCONTRDP 读取模组侧最新 IPv6；发现模组侧 IPv6 变化时会把它静态应用到 IPv6 接口。设为 0 可关闭独立 V6 轮询'));
+		o = s.option(form.Value, 'v6_poll_interval', _('Интервал опроса модема по IPv6 (с)'),
+			_('С этой периодичностью демон читает актуальный IPv6 модема через AT+CGPADDR/AT+CGCONTRDP; при изменении IPv6 на стороне модема он статически применяется к интерфейсу IPv6. Значение 0 отключает отдельный опрос IPv6'));
 		o.datatype = 'uinteger';
 		o.validate = function(section_id, value) {
 			var n = parseInt(value, 10);
 			if (/^\d+$/.test(value) && (n === 0 || n >= 60))
 				return true;
-			return _('请输入 0，或不小于 60 的整数秒数');
+			return _('Введите 0 или целое число секунд не меньше 60');
 		};
 		o.default = '300';
 		o.rmempty = false;
 		o.depends('ipv6', '1');
 
-		o = s.option(form.Value, 'v6_refresh_interval', _('IPv6 定时刷新周期（秒）'),
-			_('守护进程会按此周期校验接口上的 IPv6 地址并按需重新应用模组侧地址；设为 0 可关闭定时刷新。即使关闭，巡检发现没有有效全局 IPv6 时仍会自动恢复'));
+		o = s.option(form.Value, 'v6_refresh_interval', _('Интервал обновления IPv6 (с)'),
+			_('С этой периодичностью демон проверяет адреса IPv6 на интерфейсе и при необходимости заново применяет адрес модема; 0 отключает периодическое обновление. Даже при отключении, если проверка не найдёт действительного глобального IPv6, восстановление выполнится автоматически'));
 		o.datatype = 'uinteger';
 		o.validate = function(section_id, value) {
 			var n = parseInt(value, 10);
 			if (/^\d+$/.test(value) && (n === 0 || n >= 60))
 				return true;
-			return _('请输入 0，或不小于 60 的整数秒数');
+			return _('Введите 0 или целое число секунд не меньше 60');
 		};
 		o.default = '1800';
 		o.rmempty = false;
 		o.depends('ipv6', '1');
 
 		/* ---------------- 三、AT 串口管理 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('AT 串口管理'));
-		s.description = _('插件独占 AT 口：fm350d 运行期间持续持有该端口并申请排他锁，'
-			+ '其它申请排他锁的程序将无法并发争抢；若有进程绕过锁强开，下方状态栏将直接列出其 PID。'
-			+ '候选端口带内核驱动标识与占用探测。★ 标记的为稳定路径：'
-			+ 'udev 环境下是 /dev/serial/by-id/…（含 USB 序列号）；'
-			+ '精简固件（无 udev）下由内核 sysfs 的 USB 物理拓扑推导（形如 usb-usb2-2-1:1.6）。'
-			+ '两者都指向同一物理接口，USB 重枚举后 ttyUSB 编号漂移时依然有效，推荐优先选用。'
-			+ '更改端口保存即生效。');
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Управление AT-портом'));
+		s.description = _('Плагин монопольно владеет AT-портом: пока работает fm350d, он удерживает порт и берёт исключительную блокировку, '
+			+ 'поэтому другие программы с такой же блокировкой не смогут обращаться к нему параллельно; если процесс откроет порт в обход блокировки, его PID будет показан в строке состояния ниже. '
+			+ 'Для портов-кандидатов показываются драйвер ядра и результат проверки занятости. ★ отмечены стабильные пути: '
+			+ 'при наличии udev это /dev/serial/by-id/… (с серийным номером USB); '
+			+ 'в минимальных прошивках (без udev) путь выводится из физической топологии USB в sysfs ядра (вида usb-usb2-2-1:1.6). '
+			+ 'Оба варианта указывают на один физический интерфейс и остаются действительными при сдвиге нумерации ttyUSB после повторной энумерации USB — рекомендуется выбирать их в первую очередь. '
+			+ 'Изменение порта вступает в силу сразу после сохранения.');
 
 		/* 扫描失败或未发现候选端口时，给出显式诊断与操作指引，
 		   而不是只留下一个空下拉框让用户无从下手 */
 		if (portsError || portList.length === 0) {
-			o = s.option(form.DummyValue, '_port_scan_warn', _('端口扫描状态'));
+			o = s.option(form.DummyValue, '_port_scan_warn', _('Состояние сканирования портов'));
 			o.rawhtml = true;
 			o.cfgvalue = function() {
 				var msg = portsError
-					? _('后端扫描失败：') + portsError
-						+ _('。请确认 /usr/sbin/fm350d 已安装且可由 rpcd 执行'
-							+ '（重装后执行 /etc/init.d/rpcd reload），'
-							+ '或直接使用下方「手动输入其他路径…」。')
-					: _('未发现任何候选串口（/dev/ttyUSB*、/dev/ttyACM*）。'
-						+ '请确认模组已正确枚举（在终端执行 ls /dev/ttyUSB* 核对），'
-						+ '或直接使用下方「手动输入其他路径…」。');
+					? _('Ошибка сканирования бэкендом: ') + portsError
+						+ _('. Убедитесь, что /usr/sbin/fm350d установлен и может быть запущен из rpcd '
+							+ '(после переустановки выполните /etc/init.d/rpcd reload), '
+							+ 'либо воспользуйтесь пунктом «Ввести другой путь вручную…» ниже.')
+					: _('Не найдено ни одного порта-кандидата (/dev/ttyUSB*, /dev/ttyACM*). '
+						+ 'Убедитесь, что модем корректно определился в системе (проверьте командой ls /dev/ttyUSB* в терминале), '
+						+ 'либо воспользуйтесь пунктом «Ввести другой путь вручную…» ниже.');
 				return E('div', { 'class': 'fm350-hold-badge is-warn' }, msg);
 			};
 		}
@@ -1586,17 +1586,17 @@ return view.extend({
 		}
 		function portIfaceTag(p) {
 			var m = /:(\d+\.\d+)$/.exec(p.stable || '');
-			if (m) return _('接口 ') + m[1];
+			if (m) return _('Интерфейс ') + m[1];
 			if (p.interface && p.interface !== 'USB COM Port') return p.interface;
 			return '';
 		}
 		function portStatusText(p, isCur) {
-			if (isCur) return p.at_ok === true ? _('当前使用 · AT 已应答') : _('当前使用');
-			if (p.at_ok === true) return _('AT 已应答');
-			if (p.at_ok === false) return _('未应答 AT');
-			if (p.busy === true) return _('被占用');
-			if (p.busy === false) return _('空闲');
-			return _('待探测');
+			if (isCur) return p.at_ok === true ? _('Используется · отвечает на AT') : _('Используется');
+			if (p.at_ok === true) return _('Отвечает на AT');
+			if (p.at_ok === false) return _('Не отвечает на AT');
+			if (p.busy === true) return _('Занят');
+			if (p.busy === false) return _('Свободен');
+			return _('Не проверен');
 		}
 		function portLabel(p, selected) {
 			var isCur = p.current || (selected && (
@@ -1606,7 +1606,7 @@ return view.extend({
 			var iface = portIfaceTag(p);
 			if (iface) parts.push(iface);
 			parts.push(portStatusText(p, isCur));
-			if (!p.likely_fm350) parts.push(_('非 FM350'));
+			if (!p.likely_fm350) parts.push(_('не FM350'));
 			return parts.join(' · ');
 		}
 		function buildPortItems(list, selected) {
@@ -1627,8 +1627,8 @@ return view.extend({
 				items.push([ v, portLabel(p, selected) ]);
 			});
 			if (selected && selected !== '__custom__' && !seen[selected])
-				items.unshift([ selected, selected + _('（当前配置）') ]);
-			items.push([ '__custom__', _('手动输入其他路径…') ]);
+				items.unshift([ selected, selected + _(' (настроен)') ]);
+			items.push([ '__custom__', _('Ввести другой путь вручную…') ]);
 			return items;
 		}
 		function currentPortValue() {
@@ -1640,9 +1640,9 @@ return view.extend({
 		var curPortValue = currentPortValue();
 		var curPort = curPortValue;
 
-		var atPortOption = o = s.option(form.ListValue, 'at_port', _('AT 端口选择'),
-			_('候选端口来自后端扫描；每项显示接口号与 AT 应答状态，'
-				+ 'AT 应答正常的口会排在前面。点击「重新探测扫描」可刷新识别结果'));
+		var atPortOption = o = s.option(form.ListValue, 'at_port', _('Выбор AT-порта'),
+			_('Порты-кандидаты приходят из сканирования бэкендом; для каждого показаны номер интерфейса и состояние ответа на AT, '
+				+ 'порты с нормальным ответом AT идут первыми. Нажмите «Пересканировать», чтобы обновить результаты'));
 		o.default = '/dev/ttyUSB1';
 		o.rmempty = false;
 		o.forcewrite = true;
@@ -1717,32 +1717,32 @@ return view.extend({
 		/* 稳定路径不可用时的显式说明：不要让用户面对一个「推荐选 ★」
 		   却永远看不到 ★ 的下拉框。给出后端实际能力与替代方案。 */
 		if (!hasAnyStable && latestPortList.length > 0) {
-			var stableHint = s.option(form.DummyValue, '_stable_hint', _('稳定路径可用性'));
+			var stableHint = s.option(form.DummyValue, '_stable_hint', _('Доступность стабильного пути'));
 			stableHint.rawhtml = true;
 			stableHint.cfgvalue = function() {
 				return E('div', { 'class': 'fm350-hold-badge' },
-					_('本设备未提供稳定路径：后端既未发现 udev 生成的 '
-						+ '/dev/serial/by-id，也无法从 sysfs 推导 USB 拓扑标识。'
-						+ '此时请优先选择「疑似 FM350」标注的口；若 USB 重枚举后 '
-						+ 'ttyUSB 编号漂移导致失联，重新保存一次端口即可。'));
+					_('На этом устройстве стабильные пути недоступны: бэкенд не нашёл созданный udev '
+						+ '/dev/serial/by-id и не смог вывести идентификатор топологии USB из sysfs. '
+						+ 'В этом случае выбирайте порт с пометкой «вероятно FM350»; если после повторной энумерации USB '
+						+ 'нумерация ttyUSB сдвинется и связь пропадёт, просто сохраните порт заново.'));
 			};
 		}
 
-		o = s.option(form.Value, '_at_port_manual', _('自定义 AT 端口'),
-			_('仅在上方选择「手动输入其他路径…」时生效。填写绝对路径，例如 /dev/ttyUSB2'));
+		o = s.option(form.Value, '_at_port_manual', _('Свой AT-порт'),
+			_('Действует только при выборе выше пункта «Ввести другой путь вручную…». Укажите абсолютный путь, например /dev/ttyUSB2'));
 		o.cfgvalue = function() { return ''; };
 		o.write = function() {};
 		o.depends('at_port', '__custom__');
 
-		o = s.option(form.Button, '_port_probe', _('端口占用探测'));
-		o.inputtitle = _('重新探测扫描');
+		o = s.option(form.Button, '_port_probe', _('Проверка занятости порта'));
+		o.inputtitle = _('Пересканировать');
 		o.inputstyle = 'apply';
-		o.description = _('主动触发后端扫描候选 AT 端口与占用状态。不会修改已保存的配置项');
+		o.description = _('Принудительно запускает сканирование бэкендом портов-кандидатов AT и их занятости. Сохранённая конфигурация не изменяется');
 		o.onclick = function() {
 			return api.ports('1').then(function(res) {
 				if (!res || !res.ok) {
 					ui.addNotification(null,
-						E('p', _('探测失败：') + ((res && res.error) || _('未知错误'))), 'danger');
+						E('p', _('Ошибка проверки: ') + ((res && res.error) || _('неизвестная ошибка'))), 'danger');
 					return;
 				}
 
@@ -1755,51 +1755,51 @@ return view.extend({
 				});
 
 				ui.addNotification(null, E('div', {}, [
-					E('p', {}, _('探测完成：') + (atPorts.length
-						? _('已识别 ') + atPorts.length + _(' 个 AT 应答口，已刷新下拉选项')
-						: _('未发现应答 AT 的端口'))),
+					E('p', {}, _('Проверка завершена: ') + (atPorts.length
+						? _('Найдено AT-портов: ') + atPorts.length + _(', список обновлён')
+						: _('Не найдено портов, отвечающих на AT'))),
 					E('p', { 'style': 'font-size:0.85em;opacity:0.85;' },
-						list.length ? list.join('；') : _('未发现候选端口'))
+						list.length ? list.join('; ') : _('Порты-кандидаты не найдены'))
 				]), atPorts.length ? 'info' : 'warning');
 			});
 		};
 
-		o = s.option(form.DummyValue, '_at_hold', _('AT 口当前状态'));
-		o.description = _('实时遥测：持续排他独占持有时长、打开与释放计数，以及是否存在并发冲突进程');
+		o = s.option(form.DummyValue, '_at_hold', _('Текущее состояние AT-порта'));
+		o.description = _('Телеметрия в реальном времени: длительность непрерывного исключительного удержания, счётчики открытий и освобождений, наличие конкурирующих процессов');
 		o.rawhtml = true;
 		o.cfgvalue = function() {
 			var hold = atStats.open === true
-				? (_('已独占持有时长：') + (atStats.held_secs || 0) + _(' 秒'))
-				: _('尚未打开（等待首次通信请求激活）');
+				? (_('Порт удерживается исключительно: ') + (atStats.held_secs || 0) + _(' с'))
+				: _('Ещё не открыт (активируется при первом запросе связи)');
 
 			var others = atStats.other_pids || [];
 			var isWarn = others.length > 0;
 			var excl = atStats.open !== true ? ''
 				: (others.length
-					? _(' ｜ 警告：另有 ') + others.length + _(' 个进程占用中（PID: ') + others.join('、') + _('），独占已被破坏！')
-					: _(' ｜ 独占有效：无冲突进程'));
+					? _(' | Внимание: порт занят другими процессами (шт.: ') + others.length + _(', PID: ') + others.join(', ') + _(') — исключительность нарушена!')
+					: _(' | Исключительность соблюдается: конкурирующих процессов нет'));
 
-			var statsText = _(' ｜ 累计打开 ') + (atStats.opens || 0) + _(' 次 / 释放 ') + (atStats.releases || 0) + _(' 次');
+			var statsText = _(' | Всего открытий: ') + (atStats.opens || 0) + _(', освобождений: ') + (atStats.releases || 0);
 			return E('div', { 'class': 'fm350-hold-badge' + (isWarn ? ' is-warn' : '') }, hold + excl + statsText);
 		};
 
-		o = s.option(form.ListValue, 'baudrate', _('串行波特率'));
+		o = s.option(form.ListValue, 'baudrate', _('Скорость порта (бауд)'));
 		[9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600].forEach(function(b) {
 			o.value(String(b), String(b));
 		});
 		o.default = '115200';
 
-		o = s.option(form.Value, 'at_timeout', _('指令超时上限（秒）'));
+		o = s.option(form.Value, 'at_timeout', _('Тайм-аут команды (с)'));
 		o.datatype = 'and(uinteger,min(1))';
 		o.default = '10';
 
 		/* ---------------- 四、模组控制指令 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('模组控制指令'));
-		s.description = _('日常运维常用控制。「移动网络」开关点击即时生效；切换 USB 模式后模组需重新枚举，耗时约 20–30 秒。');
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Управление модемом'));
+		s.description = _('Часто используемые команды управления. Переключатель «Мобильная сеть» действует сразу после нажатия; после смены режима USB модем заново определяется в системе (повторная энумерация), это занимает около 20–30 секунд.');
 
-		o = s.option(form.DummyValue, '_radio', _('移动网络'));
+		o = s.option(form.DummyValue, '_radio', _('Мобильная сеть'));
 		o.rawhtml = true;
-		o.description = _('开启＝在线模式（CFUN=1），关闭＝飞行模式（CFUN=0）。点击开关立即下发生效，无需保存配置');
+		o.description = _('Включено = режим онлайн (CFUN=1), выключено = режим полёта (CFUN=0). Переключатель действует сразу, сохранение не требуется');
 		o.cfgvalue = function() {
 			var sw = createRadioSwitch(cfunNow);
 			/* 页面渲染完成后异步读取 CFUN 状态（不阻塞 render，不参与 load 的
@@ -1810,86 +1810,86 @@ return view.extend({
 			return sw;
 		};
 
-		o = s.option(form.ListValue, '_sim', _('SIM 卡槽'));
-		o.description = _('选择物理卡槽或板载 eSIM 后，点击右侧按钮下发指令');
-		o.value('0', _('卡槽 0（物理 SIM 卡）'));
-		o.value('1', _('卡槽 1（板载 eSIM）'));
+		o = s.option(form.ListValue, '_sim', _('Слот SIM'));
+		o.description = _('Выберите физический слот или встроенную eSIM и нажмите кнопку справа, чтобы отправить команду');
+		o.value('0', _('Слот 0 (физическая SIM)'));
+		o.value('1', _('Слот 1 (встроенная eSIM)'));
 		o.cfgvalue = function() { return null; };
 		o.write = function() {};
 
-		o = s.option(form.Button, '_btn_sim', _('切换 SIM 卡槽'));
-		o.inputtitle = _('切换卡槽');
+		o = s.option(form.Button, '_btn_sim', _('Переключить слот SIM'));
+		o.inputtitle = _('Переключить слот');
 		o.inputstyle = 'apply';
 		o.onclick = function() {
 			var slot = this.section.getOption('_sim').formvalue(this.section.section) || '0';
 			return api.sim(slot).then(function(res) {
-				notify(res, _('SIM 卡槽切换指令已下发'));
+				notify(res, _('Команда переключения слота SIM отправлена'));
 			});
 		};
 
 		var usbNow = ('' + (info.usb_mode || '')).trim();
 
-		o = s.option(form.ListValue, '_usb', _('USB 接口模式'));
-		o.description = _('模组 USB 端口组合配置。模式 40 为标准组合（上网 + AT 管理 + GNSS 定位）；'
-			+ '模式 41 额外开放模组日志与元数据通道，适用于深度排障。写入后模组将重新枚举。');
-		o.value('40', _('标准模式（推荐）· 上网 + 管理 + 定位'));
-		o.value('41', _('诊断模式 · 标准模式 + 模组底层日志 / 元数据'));
+		o = s.option(form.ListValue, '_usb', _('Режим USB'));
+		o.description = _('Конфигурация комбинации USB-портов модема. Режим 40 — стандартная комбинация (интернет + управление AT + навигация GNSS); '
+			+ 'режим 41 дополнительно открывает каналы журналов и метаданных модема и подходит для глубокой диагностики. После записи модем заново определяется в системе.');
+		o.value('40', _('Стандартный (рекомендуется) · интернет + управление + навигация'));
+		o.value('41', _('Диагностический · стандартный + низкоуровневые журналы модема / метаданные'));
 		if (usbNow !== '' && usbNow !== '40' && usbNow !== '41')
-			o.value(usbNow, _('当前配置 ') + usbNow + _('（自定义组合）'));
+			o.value(usbNow, _('Текущая настройка ') + usbNow + _(' (своя комбинация)'));
 		o.cfgvalue = function() { return usbNow !== '' ? usbNow : '40'; };
 		o.write = function() {};
 
-		o = s.option(form.Button, '_btn_usb', _('应用 USB 模式'));
-		o.inputtitle = _('下发模式切换');
+		o = s.option(form.Button, '_btn_usb', _('Применить режим USB'));
+		o.inputtitle = _('Переключить режим');
 		o.inputstyle = 'apply';
 		o.onclick = function() {
 			var mode = this.section.getOption('_usb').formvalue(this.section.section) || '';
 
 			if (!mode)
-				return ui.addNotification(null, E('p', _('请先选择要切换到的 USB 模式')), 'warning');
+				return ui.addNotification(null, E('p', _('Сначала выберите целевой режим USB')), 'warning');
 			if (mode === usbNow)
-				return ui.addNotification(null, E('p', _('当前已处于该模式，无需重复下发')), 'info');
+				return ui.addNotification(null, E('p', _('Этот режим уже активен, повторная отправка не требуется')), 'info');
 
 			return api.usbmode(mode).then(function(res) {
-				notify(res, _('USB 模式已切换，模组正在重新枚举，约 20–30 秒后恢复通信'));
+				notify(res, _('Режим USB переключён, модем заново определяется в системе (повторная энумерация); связь восстановится примерно через 20–30 секунд'));
 			});
 		};
 
-		o = s.option(form.Button, '_reboot', _('模组冷复位'));
-		o.inputtitle = _('执行模组重启');
+		o = s.option(form.Button, '_reboot', _('Холодная перезагрузка модема'));
+		o.inputtitle = _('Перезагрузить модем');
 		o.inputstyle = 'reset';
-		o.description = _('下发 AT+CFUN=1,1 指令，模组底层软重启并重新寻网注册。约中断联网 30 秒。');
+		o.description = _('Отправляется команда AT+CFUN=1,1; модем программно перезагружается на низком уровне и заново регистрируется в сети. Связь прервётся примерно на 30 секунд.');
 		o.onclick = function() {
-			return api.reboot().then(function(res) { notify(res, _('重启指令已下发')); });
+			return api.reboot().then(function(res) { notify(res, _('Команда перезагрузки отправлена')); });
 		};
 
 		/* ---------------- 五、IMEI / 设备识别码维护 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('IMEI / 设备识别码维护'));
-		s.description = _('安全警告：写入 IMEI 属于高风险底层操作，不当变更可能导致基站鉴权失败或拒绝入网。'
-			+ '仅限设备维修与合法原厂串号恢复使用。默认锁定保护。');
+		s = m.section(form.NamedSection, 'main', 'fm350', _('IMEI / идентификаторы устройства'));
+		s.description = _('Предупреждение безопасности: запись IMEI — рискованная низкоуровневая операция; неправильное изменение может привести к сбою аутентификации у базовой станции или отказу в регистрации в сети. '
+			+ 'Допускается только для ремонта устройства и восстановления легального заводского IMEI. По умолчанию доступ заблокирован.');
 
-		o = s.option(form.Flag, 'imei_write', _('解锁 IMEI 写入权限'),
-			_('默认锁定。开启并保存后，仍需在下方完成二次知情确认方可下发写入'));
+		o = s.option(form.Flag, 'imei_write', _('Разрешить запись IMEI'),
+			_('По умолчанию заблокировано. После включения и сохранения всё равно потребуется повторное подтверждение ниже, чтобы отправить запись'));
 		o.default = '0';
 
-		o = s.option(form.DummyValue, '_imei_now', _('当前生效 IMEI'));
-		o.cfgvalue = function() { return imei.imei || _('读取失败'); };
+		o = s.option(form.DummyValue, '_imei_now', _('Текущий IMEI'));
+		o.cfgvalue = function() { return imei.imei || _('Ошибка чтения'); };
 
-		o = s.option(form.DummyValue, '_imei_backup', _('已有自动备份'));
-		o.cfgvalue = function() { return imei.backup || _('暂无备份文件'); };
+		o = s.option(form.DummyValue, '_imei_backup', _('Автоматическая резервная копия'));
+		o.cfgvalue = function() { return imei.backup || _('Файла резервной копии нет'); };
 
-		o = s.option(form.Value, '_imei_new', _('设定新 IMEI 串号'),
-			_('请输入 15 位数字。前端将自动进行 Luhn 校验位复核'));
+		o = s.option(form.Value, '_imei_new', _('Новый IMEI'),
+			_('Введите 15 цифр. Интерфейс автоматически проверит контрольную цифру по алгоритму Луна'));
 		o.cfgvalue = function() { return ''; };
 		o.write = function() {};
 
-		o = s.option(form.Flag, '_imei_confirm', _('我已知晓并确认风险'),
-			_('勾选此项确认已妥善备份原厂串号，并自愿承担操作风险'));
+		o = s.option(form.Flag, '_imei_confirm', _('Я понимаю риск и подтверждаю'),
+			_('Отмечая этот пункт, вы подтверждаете, что заводской IMEI надёжно сохранён в резервной копии, и принимаете на себя риск операции'));
 		o.cfgvalue = function() { return '0'; };
 		o.write = function() {};
 
-		o = s.option(form.Button, '_btn_imei', _('下发写入'));
-		o.inputtitle = _('执行写入新 IMEI');
+		o = s.option(form.Button, '_btn_imei', _('Записать'));
+		o.inputtitle = _('Записать новый IMEI');
 		o.inputstyle = 'reset';
 		o.onclick = function() {
 			var sec = this.section.section;
@@ -1897,21 +1897,21 @@ return view.extend({
 			var confirmed = this.section.getOption('_imei_confirm').formvalue(sec);
 
 			if (!/^[0-9]{15}$/.test(value))
-				return ui.addNotification(null, E('p', _('IMEI 必须为 15 位连续数字')), 'warning');
+				return ui.addNotification(null, E('p', _('IMEI должен состоять из 15 цифр подряд')), 'warning');
 			if (!writeEnabled)
 				return ui.addNotification(null,
-					E('p', _('请先在上方勾选“解锁 IMEI 写入权限”并点击页面底部保存配置')), 'warning');
+					E('p', _('Сначала отметьте выше «Разрешить запись IMEI» и нажмите «Сохранить» внизу страницы')), 'warning');
 			if (!confirmed)
 				return ui.addNotification(null,
-					E('p', _('请先勾选“我已知晓并确认风险”二次确认复选框')), 'warning');
+					E('p', _('Сначала отметьте флажок повторного подтверждения «Я понимаю риск и подтверждаю»')), 'warning');
 
 			if (!imeiLuhnOk(value))
 				ui.addNotification(null,
-					E('p', _('警告：输入的 IMEI 未通过 Luhn 校验位算法计算，运营商核心网可能拒绝入网，请务必核对！')),
+					E('p', _('Предупреждение: введённый IMEI не проходит проверку контрольной цифры по алгоритму Луна; ядро сети оператора может отказать в регистрации — обязательно проверьте!')),
 					'warning');
 
 			return api.imeiWrite(value, '1').then(function(res) {
-				notify(res, _('IMEI 写入指令已下发'));
+				notify(res, _('Команда записи IMEI отправлена'));
 				if (!res || !res.ok)
 					return;
 
@@ -1923,28 +1923,28 @@ return view.extend({
 			});
 		};
 
-		o = s.option(form.Button, '_btn_imei_backup', _('手动备份原厂 IMEI'));
-		o.inputtitle = _('立即备份当前串号');
+		o = s.option(form.Button, '_btn_imei_backup', _('Резервная копия заводского IMEI'));
+		o.inputtitle = _('Создать копию текущего IMEI');
 		o.inputstyle = 'apply';
 		o.onclick = function() {
 			return api.imeiBackup().then(function(res) {
-				notify(res, _('原厂 IMEI 备份成功'));
+				notify(res, _('Заводской IMEI сохранён в резервную копию'));
 				if (res && res.ok)
 					setTimeout(function() { window.location.reload(); }, 800);
 			});
 		};
 
 		/* ---------------- 六、模组硬件诊断信息 ---------------- */
-		s = m.section(form.NamedSection, 'main', 'fm350', _('模组硬件诊断信息'));
-		s.description = _('模组底层固件版本与生效参数，只读显示');
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Диагностическая информация модема'));
+		s.description = _('Версии низкоуровневой прошивки модема и действующие параметры; только для чтения');
 
-		o = s.option(form.DummyValue, '_imei', _('IMEI 标识'));
+		o = s.option(form.DummyValue, '_imei', _('Идентификатор IMEI'));
 		o.cfgvalue = function() { return info.imei || '-'; };
 
-		o = s.option(form.DummyValue, '_fw', _('模组基带固件'));
+		o = s.option(form.DummyValue, '_fw', _('Прошивка baseband модема'));
 		o.cfgvalue = function() { return info.firmware || '-'; };
 
-		o = s.option(form.DummyValue, '_usbnow', _('当前生效 USB 模式'));
+		o = s.option(form.DummyValue, '_usbnow', _('Текущий режим USB'));
 		o.cfgvalue = function() { return info.usb_mode || '-'; };
 
 		/* 渲染整体容器并前置插入 Hero 看板与动效增强 */
@@ -1955,15 +1955,15 @@ return view.extend({
 			// 后续索引整体后移，曾导致「IPv6 接口」误用 IMEI 的高危卡片样式
 			// （红色顶边 + 盾牌图标），而真正的 IMEI 卡片反而丢了危险提示。
 			var sectionStyles = [
-				[ '守护进程设置', 'cogs', null ],
-				[ '蜂窝接口与网关', 'serial', null ],
-				[ '强制 DNS', 'radioMode', null ],
-				[ '时间同步（NTP）', 'clock', null ],
-				[ 'IPv6 接口', 'radioMode', null ],
-				[ 'AT 串口管理', 'serial', null ],
-				[ '模组控制指令', 'usbMode', null ],
-				[ 'IMEI / 设备识别码维护', 'shieldDanger', 'fm350-danger-card' ],
-				[ '模组硬件诊断信息', 'diagnostic', null ]
+				[ 'Настройки демона', 'cogs', null ],
+				[ 'Сотовый интерфейс и шлюз', 'serial', null ],
+				[ 'Принудительные DNS', 'radioMode', null ],
+				[ 'Синхронизация времени (NTP)', 'clock', null ],
+				[ 'Интерфейс IPv6', 'radioMode', null ],
+				[ 'Управление AT-портом', 'serial', null ],
+				[ 'Управление модемом', 'usbMode', null ],
+				[ 'IMEI / идентификаторы устройства', 'shieldDanger', 'fm350-danger-card' ],
+				[ 'Диагностическая информация модема', 'diagnostic', null ]
 			];
 
 			sectionStyles.forEach(function(spec) {
@@ -1989,7 +1989,7 @@ return view.extend({
 					var rebootBtn = rebootRow.querySelector('button');
 					var rebootTitleEl = rebootRow.querySelector('.cbi-value-title');
 					var rebootDescEl = rebootRow.querySelector('.cbi-value-description');
-					var rebootTitleText = rebootTitleEl ? rebootTitleEl.textContent.trim() : _('模组冷复位');
+					var rebootTitleText = rebootTitleEl ? rebootTitleEl.textContent.trim() : _('Холодная перезагрузка модема');
 					var rebootDescText = rebootDescEl ? rebootDescEl.textContent.trim() : '';
 					var keepInputs = rebootRow.querySelectorAll('input, select, textarea');
 					var dangerMeta = E('div', { 'class': 'fm350-danger-meta' }, [
@@ -2055,41 +2055,41 @@ return view.extend({
 					E('div', { 'class': 'fm350-hero-avatar' }, [ SVG_ICONS.cogs() ]),
 					E('div', { 'class': 'fm350-hero-meta' }, [
 						E('h3', {}, [
-							_('FM350D 守护进程'),
+							_('Демон FM350D'),
 							isDaemonActive
 								? E('span', { 'class': 'fm350-status-pill' }, [
 									E('span', { 'class': 'fm350-dot-pulse' }),
-									_('运行正常')
+									_('Работает нормально')
 								  ])
 								: E('span', { 'class': 'fm350-status-pill is-offline' }, [
 									E('span', { 'class': 'fm350-dot-pulse' }),
-									_('已停用')
+									_('Отключён')
 								  ])
 						]),
 						E('p', {}, [
-							E('span', {}, _('巡检周期：') + (uci.get('fm350', 'main', 'poll_interval') || '30') + _(' 秒')),
+							E('span', {}, _('Интервал проверки: ') + (uci.get('fm350', 'main', 'poll_interval') || '30') + _(' с')),
 							E('span', { 'style': 'opacity:0.5;' }, '•'),
-							E('span', {}, _('V6 轮询：') + (uci.get('fm350', 'main', 'v6_poll_interval') || '300') + _(' 秒')),
+							E('span', {}, _('Опрос IPv6: ') + (uci.get('fm350', 'main', 'v6_poll_interval') || '300') + _(' с')),
 							E('span', { 'style': 'opacity:0.5;' }, '•'),
-							E('span', {}, _('V6 刷新：') + (uci.get('fm350', 'main', 'v6_refresh_interval') || '1800') + _(' 秒')),
+							E('span', {}, _('Обновление IPv6: ') + (uci.get('fm350', 'main', 'v6_refresh_interval') || '1800') + _(' с')),
 							E('span', { 'style': 'opacity:0.5;' }, '•'),
-							E('span', {}, _('API 端口：') + (uci.get('fm350', 'main', 'api_port') || '8766'))
+							E('span', {}, _('Порт API: ') + (uci.get('fm350', 'main', 'api_port') || '8766'))
 						])
 					])
 				]),
 				E('div', { 'class': 'fm350-hero-chips' }, [
 					E('div', { 'class': 'fm350-chip-badge' }, [
-						_('AT 串口'),
+						_('AT-порт'),
 						E('code', {}, curPort)
 					]),
 					E('div', { 'class': 'fm350-chip-badge' }, [
-						_('排他锁'),
+						_('Исключительная блокировка'),
 						isExclOk
-							? E('span', { 'style': 'color:#10b981;font-weight:700;' }, _('独占正常'))
-							: E('span', { 'style': 'color:#f59e0b;font-weight:700;' }, _('状态注意'))
+							? E('span', { 'style': 'color:#10b981;font-weight:700;' }, _('Захват в порядке'))
+							: E('span', { 'style': 'color:#f59e0b;font-weight:700;' }, _('Требует внимания'))
 					]),
 					E('div', { 'class': 'fm350-chip-badge' }, [
-						_('基带固件'),
+						_('Прошивка baseband'),
 						E('code', {}, info.firmware || '-')
 					])
 				])

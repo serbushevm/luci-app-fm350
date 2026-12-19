@@ -97,13 +97,13 @@ impl AtHandle {
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                 ticket.store(true, std::sync::atomic::Ordering::Release);
                 Err(format!(
-                    "AT 请求排队等待超时（{}，上限 {} 秒）：串口忙或模组无应答，已取消等待",
+                    "Истёк тайм-аут ожидания в очереди AT-запросов ({}, предел {} с): порт занят или модем не отвечает, ожидание отменено",
                     prio.name(),
                     QUEUE_WAIT[prio.as_usize()].as_secs()
                 ))
             }
             Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
-                Err("AT 工作线程已退出（服务异常），请重启 fm350d 服务".into())
+                Err("Рабочий поток AT завершился (сбой службы); перезапустите службу fm350d".into())
             }
         }
     }
@@ -187,7 +187,11 @@ mod tests {
         let cfg = Config::default();
         let r1: AtResult<()> = h.run(AtPriority::Normal, &cfg, |_, _| panic!("沙箱不应打开成功"));
         let e1 = r1.expect_err("无设备必须失败");
-        assert!(e1.contains("打开") || e1.contains("端口"), "错误: {}", e1);
+        assert!(
+            e1.contains("открыть") || e1.contains("порт"),
+            "错误: {}",
+            e1
+        );
         let r2: AtResult<()> = h.run(AtPriority::Normal, &cfg, |_, _| {
             panic!("熔断期内不应重试打开")
         });

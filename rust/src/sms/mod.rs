@@ -128,7 +128,7 @@ pub fn list(at: &AtHandle, cfg: &Config) -> AtResult<Vec<Sms>> {
 /// 这不是锦上添花，而是「发一条失败短信拖死整个 LuCI」的直接解药。
 pub fn send(at: &AtHandle, cfg: &Config, number: &str, text: &str) -> AtResult<String> {
     if text.is_empty() {
-        return Err("短信内容不能为空".to_string());
+        return Err("Текст SMS не может быть пустым".to_string());
     }
     let (pdu, tpdu_len) = pdu::build_submit_pdu(number, text)?;
 
@@ -155,7 +155,7 @@ pub fn send(at: &AtHandle, cfg: &Config, number: &str, text: &str) -> AtResult<S
             // 重同步失败追加进错误信息（这通常是更深的故障，如模组重启中）。
             if let Err(sync_err) = p.command("AT") {
                 return Err(format!(
-                    "{}；发送失败后端口重同步也失败（{}），串口可能需要看门狗恢复",
+                    "{}; повторная синхронизация порта после сбоя отправки тоже не удалась ({}); возможно, порт потребует восстановления сторожевым таймером",
                     err, sync_err
                 ));
             }

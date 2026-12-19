@@ -84,7 +84,7 @@ var rpcAt = L.rpc.declare({
 function ubusError(err) {
 	return {
 		success: false,
-		error: (err && err.message) ? String(err.message) : 'ubus 调用失败',
+		error: (err && err.message) ? String(err.message) : 'Ошибка вызова ubus',
 		cause: 'ubus-error'
 	};
 }
@@ -96,7 +96,7 @@ function unwrapEnvelope(resp) {
 	if (!resp || resp.ok !== true) {
 		return {
 			success: false,
-			error: (resp && resp.error) || '后端无应答',
+			error: (resp && resp.error) || 'Бэкенд не отвечает',
 			cause: (resp && resp.cause) || 'not-connected'
 		};
 	}
@@ -104,21 +104,21 @@ function unwrapEnvelope(resp) {
 	try {
 		body = JSON.parse(resp.raw);
 	} catch (e) {
-		return { success: false, error: '后端应答解析失败', cause: 'parse-failed' };
+		return { success: false, error: 'Не удалось разобрать ответ бэкенда', cause: 'parse-failed' };
 	}
 	if (body && body.ok === true) {
 		return { success: true, result: body };
 	}
 	return {
 		success: false,
-		error: (body && body.error) || '后端返回错误',
+		error: (body && body.error) || 'Бэкенд вернул ошибку',
 		cause: 'backend-error'
 	};
 }
 
 function withTimeout(p, ms, msg) {
 	return new Promise(function (resolve, reject) {
-		var timer = setTimeout(function () { reject(new Error(msg || '请求超时')); }, ms);
+		var timer = setTimeout(function () { reject(new Error(msg || 'Тайм-аут запроса')); }, ms);
 		p.then(function (v) { clearTimeout(timer); resolve(v); },
 			function (e) { clearTimeout(timer); reject(e); });
 	});
@@ -188,11 +188,11 @@ var ATClient = (function () {
 				if (handlers.length > 0)
 					api.startPolling();
 			} else {
-				api.setState("degraded", "后端未就绪");
+				api.setState("degraded", "Бэкенд не готов");
 			}
 			return api.state;
 		}).catch(function () {
-			api.setState("error", "无法连接 FM350 后端服务");
+			api.setState("error", "Не удаётся подключиться к бэкенду FM350");
 			return api.state;
 		});
 	};
@@ -279,7 +279,7 @@ var ATClient = (function () {
 			|| action === 'session_renew' || action === 'session_release'
 			|| action === 'store_stats' || action === 'store_read');
 		var call = readOnly ? rpcSmsRead : rpcSms;
-		return withTimeout(Promise.resolve(call.apply(null, argv)), budget, '请求超时')
+		return withTimeout(Promise.resolve(call.apply(null, argv)), budget, 'Тайм-аут запроса')
 			.then(unwrapEnvelope)
 			.catch(function (err) { return ubusError(err); });
 	};
@@ -289,7 +289,7 @@ var ATClient = (function () {
 		return withTimeout(
 			Promise.resolve(rpcAt(command)).then(unwrapEnvelope),
 			timeoutMs || api.commandTimeout,
-			'命令执行超时'
+			'Тайм-аут выполнения команды'
 		).catch(function (err) {
 			return (err && err.cause) ? err : ubusError(err);
 		});

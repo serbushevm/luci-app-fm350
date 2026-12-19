@@ -40,7 +40,7 @@ where
     tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-        .map_err(|e| format!("构建 Tokio 运行时失败: {}", e))?
+        .map_err(|e| format!("Не удалось создать среду выполнения Tokio: {}", e))?
         .block_on(fut)
 }
 
@@ -58,9 +58,9 @@ where
 {
     tokio::task::spawn_blocking(f).await.map_err(|e| {
         if e.is_panic() {
-            format!("阻塞任务 panic: {}", e)
+            format!("Паника в блокирующей задаче: {}", e)
         } else {
-            format!("阻塞任务被取消: {}", e)
+            format!("Блокирующая задача отменена: {}", e)
         }
     })
 }

@@ -1,6 +1,6 @@
 {
 	"luci-app-fm350": {
-		"description": "FM350 5G 模组管理（Rust 后端 fm350d）",
+		"description": "Управление модемом 5G FM350 (бэкенд на Rust — fm350d)",
 		"read": {
 			"ubus": {
 				"luci.fm350": [

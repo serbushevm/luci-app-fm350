@@ -1,6 +1,6 @@
 {
 	"admin/modem": {
-		"title": "移动网络",
+		"title": "Мобильная сеть",
 		"order": 25,
 		"action": {
 			"type": "firstchild"
@@ -19,7 +19,7 @@
 	},
 
 	"admin/modem/fm350/status": {
-		"title": "状态",
+		"title": "Состояние",
 		"order": 10,
 		"action": {
 			"type": "view",
@@ -28,7 +28,7 @@
 	},
 
 	"admin/modem/fm350/dial": {
-		"title": "拨号与 APN",
+		"title": "Подключение и APN",
 		"order": 20,
 		"action": {
 			"type": "view",
@@ -37,7 +37,7 @@
 	},
 
 	"admin/modem/fm350/network": {
-		"title": "网络与锁频",
+		"title": "Сеть и блокировка диапазонов",
 		"order": 30,
 		"action": {
 			"type": "view",
@@ -46,7 +46,7 @@
 	},
 
 	"admin/modem/fm350/sms": {
-		"title": "短信",
+		"title": "SMS",
 		"order": 40,
 		"action": {
 			"type": "view",
@@ -55,7 +55,7 @@
 	},
 
 	"admin/modem/fm350/at": {
-		"title": "AT 终端",
+		"title": "AT-терминал",
 		"order": 50,
 		"action": {
 			"type": "view",
@@ -64,7 +64,7 @@
 	},
 
 	"admin/modem/fm350/settings": {
-		"title": "服务设置",
+		"title": "Настройки службы",
 		"order": 60,
 		"action": {
 			"type": "view",

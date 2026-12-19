@@ -107,7 +107,7 @@ fn read_raw_text(at: &AtHandle, cfg: &Config) -> AtResult<String> {
         return Ok(String::new());
     }
     Err(format!(
-        "未能解析 IMEI，原始响应: {}",
+        "Не удалось разобрать IMEI, исходный ответ: {}",
         r.replace('\n', " | ")
     ))
 }
@@ -116,7 +116,7 @@ fn read_raw_text(at: &AtHandle, cfg: &Config) -> AtResult<String> {
 pub fn read_raw(at: &AtHandle, cfg: &Config) -> AtResult<String> {
     let v = read_raw_text(at, cfg)?;
     if v.is_empty() {
-        Err("模组未写入 IMEI（+EGMREXT: \"\"）".to_string())
+        Err("В модем не записан IMEI (+EGMREXT: \"\")".to_string())
     } else {
         Ok(v)
     }
@@ -146,16 +146,17 @@ pub fn backup(at: &AtHandle, cfg: &Config) -> AtResult<String> {
     let payload = serde_json::json!({
         "imei": current,
         "note": if current.is_empty() {
-            "写入前的备份：原值为空（模组出厂/维修状态）"
+            "Резервная копия перед записью: исходное значение пусто (заводское состояние модема или после ремонта)"
         } else {
-            "写入前的最后一次备份，用于恢复原始串号"
+            "Последняя резервная копия перед записью — для восстановления исходного IMEI"
         }
     });
-    fs::write(BACKUP_FILE, payload.to_string()).map_err(|e| format!("写入备份失败: {}", e))?;
+    fs::write(BACKUP_FILE, payload.to_string())
+        .map_err(|e| format!("Не удалось записать резервную копию: {}", e))?;
     audit(&format!(
-        "已备份当前 IMEI（原值 {}）到 {}",
+        "Текущий IMEI сохранён в резервную копию (исходное значение {}) в {}",
         if current.is_empty() {
-            "<空>"
+            "<пусто>"
         } else {
             &current
         },
@@ -183,14 +184,17 @@ pub fn write(at: &AtHandle, cfg: &Config, value: &str, confirm: bool) -> AtResul
     let imei = value.trim();
 
     if !confirm {
-        return Err("拒绝执行：缺少二次确认（需 confirm=1）".to_string());
+        return Err("Отказано: нет повторного подтверждения (требуется confirm=1)".to_string());
     }
     if !cfg.imei_write {
-        return Err("拒绝执行：IMEI 写入功能未开启，请先在设置中开启 imei_write".to_string());
+        return Err(
+            "Отказано: запись IMEI не включена; сначала включите imei_write в настройках"
+                .to_string(),
+        );
     }
     if !valid_format(imei) {
         return Err(format!(
-            "IMEI 格式无效：必须为 15 位数字，收到 {} 位",
+            "Недопустимый формат IMEI: нужно 15 цифр, получено {}",
             imei.len()
         ));
     }
@@ -201,12 +205,13 @@ pub fn write(at: &AtHandle, cfg: &Config, value: &str, confirm: bool) -> AtResul
         None
     } else {
         Some(
-            "新 IMEI 未通过 Luhn 校验位验证，多数运营商网元会据此拒绝入网，请确认输入无误"
+            "Новый IMEI не проходит проверку контрольной цифры по алгоритму Луна; \
+             оборудование большинства операторов на этом основании откажет в регистрации — проверьте правильность ввода"
                 .to_string(),
         )
     };
     if let Some(w) = &warning {
-        audit(&format!("IMEI 写入提示: {}", w));
+        audit(&format!("Предупреждение при записи IMEI: {}", w));
     }
 
     // 备份当前值
@@ -214,7 +219,7 @@ pub fn write(at: &AtHandle, cfg: &Config, value: &str, confirm: bool) -> AtResul
 
     let cmd = at_cmd::egmrext_write_imei(imei);
     audit(&format!(
-        "准备写入 IMEI（原值 {}，新值 {}）",
+        "Подготовка записи IMEI (исходное значение {}, новое значение {})",
         previous, imei
     ));
 
@@ -224,25 +229,31 @@ pub fn write(at: &AtHandle, cfg: &Config, value: &str, confirm: bool) -> AtResul
         at.run(AtPriority::High, cfg, move |p, _| p.command(&cmd_for_at))?
     };
     if resp.contains("ERROR") {
-        audit(&format!("IMEI 写入失败: {}", resp.replace('\n', " | ")));
-        return Err(format!("模组返回错误: {}", resp.replace('\n', " | ")));
+        audit(&format!(
+            "Ошибка записи IMEI: {}",
+            resp.replace('\n', " | ")
+        ));
+        return Err(format!(
+            "Модем вернул ошибку: {}",
+            resp.replace('\n', " | ")
+        ));
     }
 
     // 回读确认（读不到/为空不算失败：部分固件写入后需重启模组才可读）
     let current = read_raw_text(at, cfg).unwrap_or_default();
     audit(&format!(
-        "IMEI 写入完成，回读值 {}",
+        "Запись IMEI завершена, считанное значение: {}",
         if current.is_empty() {
-            "<空>"
+            "<пусто>"
         } else {
             &current
         }
     ));
 
     let warning = if current.is_empty() {
-        let tip = "写入命令已下发且模组未报错误，但回读仍为空 —— 请重启模组（fm350d reboot）后重新查询确认是否生效".to_string();
+        let tip = "Команда записи отправлена и модем не сообщил об ошибке, но при повторном чтении значение всё ещё пусто — перезагрузите модем (fm350d reboot) и проверьте ещё раз".to_string();
         Some(match warning {
-            Some(w) => format!("{}；{}", w, tip),
+            Some(w) => format!("{}; {}", w, tip),
             None => tip,
         })
     } else {
@@ -269,7 +280,7 @@ pub fn write(at: &AtHandle, cfg: &Config, value: &str, confirm: bool) -> AtResul
 pub fn guard_transparent(cmd: &str, cfg: &Config) -> Result<(), String> {
     if at::is_imei_write(cmd) && !cfg.imei_write {
         return Err(format!(
-            "已拒绝 `{}`：IMEI 写入需在设置中开启 imei_write 后，通过 IMEI 专用接口执行",
+            "Отклонено `{}`: для записи IMEI включите imei_write в настройках и используйте специальный интерфейс IMEI",
             cmd.trim()
         ));
     }

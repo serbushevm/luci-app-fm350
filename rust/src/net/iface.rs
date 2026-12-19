@@ -159,9 +159,12 @@ pub fn clear_session_addresses(cfg: &Config) -> Result<(), String> {
     if ok {
         Ok(())
     } else if output.is_empty() {
-        Err("提交 network 地址清理失败".to_string())
+        Err("Не удалось применить очистку адресов в network".to_string())
     } else {
-        Err(format!("提交 network 地址清理失败: {}", output))
+        Err(format!(
+            "Не удалось применить очистку адресов в network: {}",
+            output
+        ))
     }
 }
 
@@ -229,7 +232,8 @@ pub fn ensure_iface(
     modem_gw: &str,
     modem_mask: &str,
 ) -> Result<(String, String, Vec<String>), String> {
-    let dev = detect_dev(cfg).ok_or_else(|| "未探测到数据通道网卡".to_string())?;
+    let dev = detect_dev(cfg)
+        .ok_or_else(|| "Сетевой интерфейс канала данных не обнаружен".to_string())?;
     let iface = &cfg.iface;
     let iface_v6 = &cfg.iface_v6;
     let route_name = format!("{}_def", iface);
@@ -473,7 +477,7 @@ pub fn ensure_iface(
     if !bad.is_empty() {
         // 整批失败时回滚 delta：uci set 写在内存里，不 revert 会残留半套配置。
         let _ = real("uci revert network");
-        return Err(format!("UCI 写入失败: {:?}", bad));
+        return Err(format!("Ошибка записи UCI: {:?}", bad));
     }
 
     let mut post = String::from("uci commit network\nuci commit firewall\n");
@@ -582,10 +586,10 @@ pub fn enforce_forced_dns(cfg: &Config) -> Result<bool, String> {
     if !main_ok {
         let cmd = format!("set network.{}.dns={}", cfg.iface, sq(&main.join(" ")));
         if !uci(&cmd).0 {
-            return Err(format!("写入 network.{}.dns 失败", cfg.iface));
+            return Err(format!("Не удалось записать network.{}.dns", cfg.iface));
         }
         if !uci(&format!("set network.{}.peerdns=0", cfg.iface)).0 {
-            return Err(format!("写入 network.{}.peerdns 失败", cfg.iface));
+            return Err(format!("Не удалось записать network.{}.peerdns", cfg.iface));
         }
         changed_main = true;
     }
@@ -601,16 +605,19 @@ pub fn enforce_forced_dns(cfg: &Config) -> Result<bool, String> {
             )
         };
         if !uci(&cmd).0 {
-            return Err(format!("写入 network.{}.dns 失败", cfg.iface_v6));
+            return Err(format!("Не удалось записать network.{}.dns", cfg.iface_v6));
         }
         if !want_v6.is_empty() && !uci(&format!("set network.{}.peerdns=0", cfg.iface_v6)).0 {
-            return Err(format!("写入 network.{}.peerdns 失败", cfg.iface_v6));
+            return Err(format!(
+                "Не удалось записать network.{}.peerdns",
+                cfg.iface_v6
+            ));
         }
         changed_v6 = true;
     }
 
     if !uci("commit network").0 {
-        return Err("提交 network 失败".to_string());
+        return Err("Не удалось применить изменения в network".to_string());
     }
     // 只弹有变化的接口。static 接口的 ifup 会按 UCI 重新下发 DNS，
     // 不重建 PDP；dhcpv6 子接口则会重启 odhcp6c（只在配置漂移时发生）。
@@ -654,7 +661,7 @@ fn sync_lan_dns6(cfg: &Config) -> Result<bool, String> {
                     real("uci -q delete dhcp.lan.dns 2>/dev/null || true; uci -q commit dhcp");
                 if !ok {
                     let _ = real("uci -q revert dhcp");
-                    return Err("清理 dhcp.lan.dns 失败".to_string());
+                    return Err("Не удалось очистить dhcp.lan.dns".to_string());
                 }
             } else {
                 write_lan_dns(&base)?;
@@ -694,7 +701,7 @@ fn write_lan_dns(list: &[String]) -> Result<(), String> {
     let (ok, _) = real(&script);
     if !ok {
         let _ = real("uci -q revert dhcp");
-        return Err("写入 dhcp.lan.dns 失败".to_string());
+        return Err("Не удалось записать dhcp.lan.dns".to_string());
     }
     Ok(())
 }
@@ -764,7 +771,7 @@ pub fn apply_mtu(cfg: &Config, mtu: Option<u32>) -> Result<bool, String> {
     let results = uci_batch(&cmds);
     if !failed(&results).is_empty() {
         let _ = real("uci revert network");
-        return Err(format!("写入接口 MTU 失败（{}）", m));
+        return Err(format!("Не удалось записать MTU интерфейса ({})", m));
     }
     let _ = real("uci commit network");
     // 运行态即时生效（尽力而为）：接口尚未拉起时失败无妨，ensure_iface

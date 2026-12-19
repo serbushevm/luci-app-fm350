@@ -7,7 +7,7 @@
 
 /* 短信中心专用样式层：在 mt5700.css / global.css / vantage-compat.css 之后注入，
  * 用来收口主题（尤其 vantage 橄榄绿主按钮）对短信页的覆盖，并统一空态/输入区/移动端观感。 */
-var SMS_CSS_VERSION = '1.0.5';
+var SMS_CSS_VERSION = '1.0.6';
 var MOBILE_CSS_VERSION = '1.0.9';
 function injectSmsCssLink(id, href) {
 	var link = document.getElementById(id);
@@ -109,7 +109,7 @@ return L.view.extend({
 		var self = this;
 		/* 页面级标记：短信专用 CSS 据此隐藏宿主的 CBI 操作条/浮动工具条，只留会话内操作。 */
 		document.body.classList.add('fm350-sms-page');
-		var page = Mt5700.page('短信中心', '即时短信收发、会话列表、长短信拼接与本地归档', 'sms_center', '即时消息 · 会话管理');
+		var page = Mt5700.page('Центр SMS', 'Отправка и приём SMS, список диалогов, склейка длинных сообщений и локальный архив', 'sms_center', 'Сообщения · управление диалогами');
 		page.classList.add('mt5700-sms-shell');
 		/*
 		 * 手机端把顶部 hero 标记出来压成一行。
@@ -159,10 +159,10 @@ return L.view.extend({
 		var side = smsEl('div', { 'class': 'mt5700-sms-side' });
 		layout.appendChild(side);
 
-		var storageEl = smsEl('span', { 'class': 'mt5700-sms-storage' }, '存储：—');
+		var storageEl = smsEl('span', { 'class': 'mt5700-sms-storage' }, 'Память: —');
 		side.appendChild(smsEl('div', { 'class': 'mt5700-sms-side-head' }, [
 			smsEl('div', { 'class': 'mt5700-sms-mark' }, '✦'),
-			smsEl('span', {}, '短信'),
+			smsEl('span', {}, 'SMS'),
 			storageEl
 		]));
 
@@ -172,8 +172,8 @@ return L.view.extend({
 		 */
 		var searchInput = smsEl('input', {
 			type: 'text',
-			placeholder: '搜索号码或内容',
-			'aria-label': '搜索会话'
+			placeholder: 'Поиск по номеру или тексту',
+			'aria-label': 'Поиск диалогов'
 		});
 		searchInput.addEventListener('input', function () {
 			state.keyword = String(searchInput.value || '').trim();
@@ -194,9 +194,9 @@ return L.view.extend({
 		var currentTab = 'all'; /* all | unread | sent */
 		var filterBar = smsEl('div', { 'class': 'mt5700-sms-filters' });
 		[
-			{ id: 'all', title: '全部' },
-			{ id: 'unread', title: '未读' },
-			{ id: 'sent', title: '已发' }
+			{ id: 'all', title: 'Все' },
+			{ id: 'unread', title: 'Непрочитанные' },
+			{ id: 'sent', title: 'Исходящие' }
 		].forEach(function (td) {
 			var tb = smsEl('button', {
 				type: 'button',
@@ -221,16 +221,16 @@ return L.view.extend({
 		var sideFoot = smsEl('div', { 'class': 'mt5700-sms-side-foot' });
 
 		function openNewSms() {
-			var promptMask = Ui.promptModal('新短信', [
-				{ key: 'number', label: '收件人号码', placeholder: '请输入 5-19 位手机号码' }
+			var promptMask = Ui.promptModal('Новое SMS', [
+				{ key: 'number', label: 'Номер получателя', placeholder: 'Введите номер телефона (5–19 цифр)' }
 			], function (values) {
 				var num = (values.number || '').trim();
 				if (!num) {
-					Mt5700.warning('请输入联系人号码');
+					Mt5700.warning('Введите номер контакта');
 					return;
 				}
 				if (!Parse.isValidPhoneNumber(num)) {
-					Mt5700.warning('请输入正确的 5-19 位手机号码');
+					Mt5700.warning('Введите корректный номер телефона (5–19 цифр)');
 					return;
 				}
 				selectContact(num);
@@ -240,7 +240,7 @@ return L.view.extend({
 				promptMask.classList.add('mt5700-sms-prompt');
 			}
 		}
-		var newBtn = Mt5700.primaryButton('+ 新短信', openNewSms);
+		var newBtn = Mt5700.primaryButton('+ Новое SMS', openNewSms);
 		newBtn.classList.add('mt5700-sms-newbtn');
 		sideFoot.appendChild(newBtn);
 
@@ -248,10 +248,10 @@ return L.view.extend({
 		 * 归档概览：显示占用与上限，并可点开按会话查看/清理。
 		 * 这里只呈现统计数字，真正的加密读写在后端完成。
 		 */
-		var archiveInfo = smsEl('span', {}, '本地归档：—');
+		var archiveInfo = smsEl('span', {}, 'Архив: —');
 		var archiveRow = smsEl('div', { 'class': 'mt5700-sms-foot-row' }, [
 			archiveInfo,
-			Mt5700.button('管理归档', function () { openArchiveModal(); }, 'ghost')
+			Mt5700.button('Архив…', function () { openArchiveModal(); }, 'ghost')
 		]);
 		sideFoot.appendChild(archiveRow);
 		side.appendChild(sideFoot);
@@ -264,16 +264,16 @@ return L.view.extend({
 		var backBtn = smsEl('button', {
 			type: 'button',
 			'class': 'mt5700-sms-back',
-			title: '返回会话列表',
-			'aria-label': '返回会话列表'
+			title: 'Вернуться к списку диалогов',
+			'aria-label': 'Вернуться к списку диалогов'
 		}, '‹');
 		backBtn.addEventListener('click', function () { showChat(false); });
 
 		var headAvatar = smsAvatar(false, 'mt5700-sms-avatar-md');
-		var chatTitle = smsEl('h2', {}, '短信对话');
+		var chatTitle = smsEl('h2', {}, 'Диалог SMS');
 		var chatChannel = smsEl('span', { 'class': 'mt5700-sms-channel' }, [
 			smsEl('span', { 'class': 'mt5700-sms-dot online' }),
-			smsEl('span', {}, '短信')
+			smsEl('span', {}, 'SMS')
 		]);
 		/*
 		 * 通道状态徽章（issue #23 改动点 6）：优先模式生效期间告诉用户
@@ -287,10 +287,13 @@ return L.view.extend({
 		function refreshChannelStatus() {
 			if (!sessionId) {
 				channelStatus.textContent = '';
+				channelStatus.title = '';
 				return;
 			}
 			var left = Math.max(0, Math.ceil((SMS_SESSION_TTL_MS - (Date.now() - lastRenewAt)) / 1000));
-			channelStatus.textContent = '优先模式生效中 · 后台暂停（剩余 ' + left + 's）';
+			channelStatus.textContent = 'Приоритетный режим · фон приостановлен (осталось ' + left + ' с)';
+			/* Полный текст — в подсказке: в узкой панели значение обрезается многоточием. */
+			channelStatus.title = channelStatus.textContent;
 		}
 
 		var chatHead = smsEl('div', { 'class': 'mt5700-sms-chat-head' }, [
@@ -298,8 +301,8 @@ return L.view.extend({
 			headAvatar,
 			smsEl('div', { 'class': 'mt5700-sms-chat-copy' }, [chatTitle, chatChannel]),
 			smsEl('div', { 'class': 'mt5700-sms-chat-actions' }, [
-				Mt5700.ghostButton('刷新', function () { refreshAll(); }),
-				Mt5700.dangerButton('批量删除', function () { batchDelete(); })
+				Mt5700.ghostButton('Обновить', function () { refreshAll(); }),
+				Mt5700.dangerButton('Выбрать', function () { batchDelete(); })
 			])
 		]);
 		chat.appendChild(chatHead);
@@ -309,10 +312,10 @@ return L.view.extend({
 
 		var msgInput = smsEl('textarea', {
 			rows: '1',
-			placeholder: '输入短信内容…',
-			'aria-label': '短信内容'
+			placeholder: 'Сообщение…',
+			'aria-label': 'Текст сообщения'
 		});
-		var sendBtn = Mt5700.primaryButton('发送', function () { composer.requestSubmit(); });
+		var sendBtn = Mt5700.primaryButton('Отправить', function () { composer.requestSubmit(); });
 		/* 供短信页专用样式命中（蓝底、手机端固定宽度） */
 		sendBtn.classList.add('mt5700-sms-send');
 		var sendingSms = false;
@@ -321,7 +324,7 @@ return L.view.extend({
 			var hasTarget = !!state.selectedContact;
 			var hasText = !!String(msgInput.value || '').trim();
 			msgInput.disabled = !hasTarget || sendingSms;
-			msgInput.placeholder = hasTarget ? '输入短信内容…' : '请先选择联系人或新建短信';
+			msgInput.placeholder = hasTarget ? 'Сообщение…' : 'Выберите контакт…';
 			sendBtn.disabled = !hasTarget || sendingSms || !hasText;
 			sendBtn.setAttribute('aria-disabled', sendBtn.disabled ? 'true' : 'false');
 		}
@@ -359,17 +362,17 @@ return L.view.extend({
 		}
 
 		function renderStorage() {
-			storageEl.textContent = '存储：' + state.storage.used + ' / ' + state.storage.total;
+			storageEl.textContent = 'Память: ' + state.storage.used + ' / ' + state.storage.total;
 		}
 
 		function renderArchive() {
 			var a = state.archive || {};
 			var list = a.conversations || [];
 			if (!list.length) {
-				archiveInfo.textContent = '本地归档：暂无记录';
+				archiveInfo.textContent = 'Архив: записей нет';
 				return;
 			}
-			archiveInfo.textContent = '本地归档：' + list.length + ' 个会话 · '
+			archiveInfo.textContent = 'Архив: диалогов: ' + list.length + ' · '
 				+ AtWs.formatFlow(a.totalBytes) + ' / '
 				+ (a.maxBytes ? AtWs.formatFlow(a.maxBytes) : '—');
 		}
@@ -547,9 +550,9 @@ return L.view.extend({
 				var filtering = !!(state.contacts.length && (state.keyword || currentTab !== 'all'));
 				convList.appendChild(smsEmptyBlock(
 					filtering ? 'search' : 'inbox',
-					filtering ? '没有匹配的会话' : '暂无短信',
-					filtering ? '换个关键词或筛选条件试试'
-						: '收到的短信和发送记录会显示在这里'));
+					filtering ? 'Подходящих диалогов нет' : 'SMS нет',
+					filtering ? 'Попробуйте изменить запрос или фильтр'
+						: 'Полученные и отправленные SMS будут показаны здесь'));
 				return;
 			}
 			shown.forEach(function (c) {
@@ -562,7 +565,7 @@ return L.view.extend({
 
 				var copy = smsEl('span', { 'class': 'mt5700-sms-conv-copy' });
 				copy.appendChild(smsEl('span', { 'class': 'mt5700-sms-conv-name' },
-					c.number || '未知号码'));
+					c.number || 'Неизвестный номер'));
 				copy.appendChild(smsEl('span', { 'class': 'mt5700-sms-conv-preview' },
 					c.lastMessage || ''));
 				item.appendChild(copy);
@@ -582,9 +585,9 @@ return L.view.extend({
 		 * 避免被当成精确发送时刻。
 		 */
 		function smsTimeText(time, timeApprox) {
-			var t = time ? (String(time).split(',')[1] || time) : '时间未知';
+			var t = time ? (String(time).split(',')[1] || time) : 'Время неизвестно';
 			if (time && timeApprox) {
-				t += '（近似）';
+				t += ' (прибл.)';
 			}
 			return t;
 		}
@@ -614,14 +617,14 @@ return L.view.extend({
 			var bubble = smsEl('div', { 'class': 'mt5700-sms-bubble' });
 
 			bubble.appendChild(smsEl('div', { 'class': 'mt5700-sms-text' },
-				m.content || '(空消息)'));
+				m.content || '(пустое сообщение)'));
 
 			/* 时刻与删除按钮收进同一行：否则「删除」会独占一行，
 			 * 每个气泡底部都多出一块空白，手机上尤其明显。 */
 			var meta = smsEl('div', { 'class': 'mt5700-sms-meta' });
 			meta.appendChild(smsEl('span', { 'class': 'mt5700-sms-time' },
 				smsTimeText(m.time, m.timeApprox)));
-			var del = Mt5700.button('删除', function () { deleteMessage(m); }, 'danger');
+			var del = Mt5700.button('Удалить', function () { deleteMessage(m); }, 'danger');
 			del.className = 'mt5700-sms-del';
 			meta.appendChild(del);
 			bubble.appendChild(meta);
@@ -629,11 +632,11 @@ return L.view.extend({
 			if (m.partsExpected != null && m.partsCount != null
 				&& m.partsCount < m.partsExpected) {
 				bubble.appendChild(smsEl('div', { 'class': 'mt5700-sms-note' },
-					'长短信已合并 ' + m.partsCount + '/' + m.partsExpected + ' 段（部分缺失）'));
+					'Длинное SMS склеено, частей: ' + m.partsCount + '/' + m.partsExpected + ' (есть пропущенные)'));
 			}
 			if (m.error) {
 				bubble.appendChild(smsEl('div', { 'class': 'mt5700-sms-note' },
-					'该条解析失败：' + m.error));
+					'Ошибка разбора: ' + m.error));
 			}
 
 			return buildSmsRow(isSent, bubble);
@@ -649,7 +652,7 @@ return L.view.extend({
 		function dayLabel(m) {
 			var timeStr = m.time || m._anchorTime || null;
 			if (!timeStr) {
-				return '时间未知的消息';
+				return 'Сообщение с неизвестным временем';
 			}
 			/*
 			 * 兼容两种后端时间形态：
@@ -788,21 +791,21 @@ return L.view.extend({
 		function renderConversation() {
 			var hasTarget = !!state.selectedContact;
 			chat.classList.toggle('is-idle', !hasTarget);
-			chatTitle.textContent = hasTarget ? state.selectedContact : '短信对话';
+			chatTitle.textContent = hasTarget ? state.selectedContact : 'Диалог SMS';
 			msgArea.innerHTML = '';
 			var msgs = currentMessages();
 			msgArea.classList.toggle('is-empty', !msgs.length);
 			if (!msgs.length) {
 				if (!hasTarget) {
-					var cta = Mt5700.primaryButton('新建短信', openNewSms);
+					var cta = Mt5700.primaryButton('Создать SMS', openNewSms);
 					cta.classList.add('mt5700-sms-empty-btn');
 					msgArea.appendChild(smsEmptyBlock(
-						'chat', '开始短信对话',
-						'从左侧选择已有会话，或新建一条短信', cta));
+						'chat', 'Начните диалог',
+						'Выберите существующий диалог слева или создайте новое SMS', cta));
 				} else {
 					msgArea.appendChild(smsEmptyBlock(
-						'message', '还没有消息',
-						'在下方输入内容，发送第一条短信'));
+						'message', 'Сообщений пока нет',
+						'Введите текст ниже и отправьте первое SMS'));
 				}
 				updateComposerState();
 				return;
@@ -845,9 +848,9 @@ return L.view.extend({
 			var per = ucs2 ? 67 : 153;
 			var chars = Array.from(text).length;
 			var parts = chars <= (ucs2 ? 70 : 160) ? 1 : Math.ceil(chars / per);
-			hintEl.textContent = chars + ' 字 · '
-				+ (ucs2 ? '需按 UCS2 编码' : '可按 GSM 7bit 编码')
-				+ (parts > 1 ? ' · 预计拆成 ' + parts + ' 条' : '');
+			hintEl.textContent = chars + ' симв. · '
+				+ (ucs2 ? 'кодировка UCS-2' : 'кодировка GSM 7-bit')
+				+ (parts > 1 ? ' · расчётное число частей: ' + parts : '');
 		}
 
 		/* ================= 数据：全部实时，无缓存 ================= */
@@ -888,7 +891,7 @@ return L.view.extend({
 				return AtWs.client.sms('list');
 			}).then(function (res) {
 				if (!res.success) {
-					Mt5700.error(String(res.error || '获取短信列表失败'));
+					Mt5700.error(String(res.error || 'Не удалось получить список SMS'));
 					return null;
 				}
 				var r = res.result || {};
@@ -901,12 +904,12 @@ return L.view.extend({
 				 * 比一句谎话强。
 				 */
 				if (!entries.length && (r.totalLines || 0) > 0 && (r.storage && r.storage.total > 0))
-					Mt5700.warning('模组有 ' + r.storage.total + ' 条短信，但本次一条都没解析出来'
-						+ '（应答 ' + r.totalLines + ' 行）。可能是短信格式异常，请刷新或查看运行日志。');
+					Mt5700.warning('В модеме SMS: ' + r.storage.total + ', но ни одно не удалось разобрать'
+						+ ' (строк в ответе: ' + r.totalLines + '). Возможно, формат SMS некорректен — обновите страницу или проверьте журнал.');
 				buildContacts(entries.map(toUiMessage));
 				return null;
 			}).catch(function () {
-				Mt5700.error('获取短信列表失败');
+				Mt5700.error('Не удалось получить список SMS');
 			});
 		}
 
@@ -1050,7 +1053,7 @@ return L.view.extend({
 				}
 				/* 解析失败的条目显示错误信息而非内容 */
 				c.lastMessage = newest
-					? (newest.error ? '短信解析失败：' + newest.error : (newest.content || ''))
+					? (newest.error ? 'Ошибка разбора SMS: ' + newest.error : (newest.content || ''))
 					: '';
 				c.lastTime = newest ? (newest.time || '') : '';
 				list2.push(c);
@@ -1152,23 +1155,23 @@ return L.view.extend({
 		function send() {
 			var content = msgInput.value.trim();
 			if (!content) {
-				Mt5700.warning('请输入短信内容');
+				Mt5700.warning('Введите текст сообщения');
 				return;
 			}
 			var target = state.selectedContact || '';
 			if (!target) {
-				Mt5700.warning('请输入联系人号码');
+				Mt5700.warning('Введите номер контакта');
 				return;
 			}
 			if (!Parse.isValidPhoneNumber(target)) {
-				Mt5700.warning('请输入正确的 5-19 位手机号码');
+				Mt5700.warning('Введите корректный номер телефона (5–19 цифр)');
 				return;
 			}
 
 			sendingSms = true;
 			updateComposerState();
 			var label = sendBtn.textContent;
-			sendBtn.textContent = '发送中…';
+			sendBtn.textContent = 'Отправка…';
 
 			AtWs.client.sms('send', {
 				destination: target,
@@ -1178,30 +1181,30 @@ return L.view.extend({
 				dedup_key: target + '|' + content
 			}).then(function (res) {
 				if (!res.success) {
-					throw new Error(String(res.error || '发送失败'));
+					throw new Error(String(res.error || 'Ошибка отправки'));
 				}
 				var r = res.result || {};
 				if (r.outcome === 'accepted') {
 					msgInput.value = '';
 					autoGrow();
 					renderHint();
-					Mt5700.success('发送成功'
+					Mt5700.success('Отправлено'
 						+ (r.parts && r.parts.length > 1
-							? '（' + r.parts.length + ' 段长短信）' : ''));
+							? ' (длинное SMS, частей: ' + r.parts.length + ')' : ''));
 				} else if (r.outcome === 'unknown') {
 					/*
 					 * 结果不明：绝不自动重发。如实告诉用户可能已经发走了，
 					 * 并让他用「刷新」去模组里看真实状态再决定。
 					 */
-					Mt5700.warning('发送结果不明：' + (r.message || '')
-						+ '。请勿重复点击发送。');
+					Mt5700.warning('Результат отправки неясен: ' + (r.message || '')
+						+ '. Не нажимайте «Отправить» повторно.');
 				} else {
-					throw new Error(r.message || '模组拒绝了这条短信');
+					throw new Error(r.message || 'Модем отклонил это сообщение');
 				}
 				/* 无论哪一档，都用模组的真实数据刷新界面 */
 				return refreshAll();
 			}).catch(function (err) {
-				Mt5700.error((err && err.message) || '发送失败');
+				Mt5700.error((err && err.message) || 'Ошибка отправки');
 			}).then(function () {
 				sendingSms = false;
 				sendBtn.textContent = label;
@@ -1254,7 +1257,7 @@ return L.view.extend({
 						indices: byNumber[num].indices
 					}).then(function (res) {
 						if (!res.success) {
-							Mt5700.warning('本地记录文件删除失败：'
+							Mt5700.warning('Не удалось удалить файл локальных записей: '
 								+ String(res.error || ''));
 							return acc;
 						}
@@ -1266,7 +1269,7 @@ return L.view.extend({
 				/* 删过本地文件的号码，缓存立刻作废，否则重绘又把删掉的那条画回来 */
 				numbers.forEach(function (num) { invalidateArchive(num); });
 				if (n > 0) {
-					Mt5700.success('已同步删除 ' + n + ' 条本地记录');
+					Mt5700.success('Локальных записей удалено: ' + n);
 				}
 				return refreshArchiveStats();
 			});
@@ -1279,13 +1282,13 @@ return L.view.extend({
 				all: !!all
 			}).then(function (res) {
 				if (!res.success) {
-					Mt5700.error(String(res.error || '删除失败'));
+					Mt5700.error(String(res.error || 'Ошибка удаления'));
 				} else {
-					Mt5700.success(all ? '已清空本地归档' : '已删除该会话的本地归档');
+					Mt5700.success(all ? 'Локальный архив очищен' : 'Локальный архив этого диалога удалён');
 				}
 				return refreshAll();
 			}).catch(function () {
-				Mt5700.error('删除失败');
+				Mt5700.error('Ошибка удаления');
 			});
 		}
 
@@ -1313,21 +1316,21 @@ return L.view.extend({
 		/* 查看某个会话的归档记录（弹窗内展示，不干扰当前会话） */
 		function viewArchive(number) {
 			AtWs.client.sms('store_read', { number: number }).then(function (res) {
-				var modal = smsModal('归档：' + number);
+				var modal = smsModal('Архив: ' + number);
 				var body2 = smsEl('div', { 'class': 'mt5700-sms-modal-scroll' });
 
 				if (!res.success) {
-					body2.appendChild(Mt5700.empty('读取失败：' + String(res.error || '')));
+					body2.appendChild(Mt5700.empty('Ошибка чтения: ' + String(res.error || '')));
 					} else {
 						var entries = (res.result && res.result.entries) || [];
 						if (!entries.length) {
-							body2.appendChild(Mt5700.empty('该会话没有归档记录'));
+							body2.appendChild(Mt5700.empty('В этом диалоге нет архивных записей'));
 						} else {
 							entries.forEach(function (e) {
 								var isSent = e.direction === 'sent';
 								var bubble = smsEl('div', { 'class': 'mt5700-sms-bubble' });
 								bubble.appendChild(smsEl('div', { 'class': 'mt5700-sms-text' },
-									e.content || '(空消息)'));
+									e.content || '(пустое сообщение)'));
 								bubble.appendChild(smsEl('div', { 'class': 'mt5700-sms-time' },
 									smsTimeText(e.time, e.timeApprox)));
 								body2.appendChild(buildSmsRow(isSent, bubble));
@@ -1338,10 +1341,10 @@ return L.view.extend({
 				modal.box.appendChild(body2);
 
 				var actions2 = smsEl('div', { 'class': 'mt5700-modal-footer' });
-				actions2.appendChild(Mt5700.ghostButton('关闭', modal.close));
+				actions2.appendChild(Mt5700.ghostButton('Закрыть', modal.close));
 				modal.box.appendChild(actions2);
 			}).catch(function () {
-				Mt5700.error('读取归档失败');
+				Mt5700.error('Не удалось прочитать архив');
 			});
 		}
 
@@ -1358,23 +1361,23 @@ return L.view.extend({
 				}
 				return refreshArchiveStats();
 			}).then(function () {
-				var modal = smsModal('本地短信归档');
+				var modal = smsModal('Локальный архив SMS');
 				var box = modal.box;
 				var listEl = smsEl('div', { 'class': 'mt5700-agree-list mt5700-sms-modal-list' });
 
 				var a = state.archive || {};
 				var list = a.conversations || [];
 				box.appendChild(smsEl('p', { 'class': 'mt5700-hint' },
-					'已用 ' + AtWs.formatFlow(a.totalBytes) + ' / 上限 '
+					'Использовано ' + AtWs.formatFlow(a.totalBytes) + ' / лимит '
 					/*
 					 * 上限读不到时显示「—」而不是「0 B」：0 B 会被当成
 					 * 「配额为零」这种真实状态，比不知道更误导。
 					 */
 					+ (a.maxBytes ? AtWs.formatFlow(a.maxBytes) : '—')
-					+ '（' + list.length + ' 个会话，超出后自动淘汰最旧的）'));
+					+ ' (диалогов: ' + list.length + '; самые старые удаляются автоматически при превышении)'));
 
 				if (!list.length) {
-					listEl.appendChild(Mt5700.empty('暂无归档记录'));
+					listEl.appendChild(Mt5700.empty('Архивных записей нет'));
 				} else {
 					list.forEach(function (c) {
 						var row = smsEl('div', {
@@ -1384,20 +1387,20 @@ return L.view.extend({
 						var left = smsEl('div', {
 							'style': 'min-width:0;display:flex;flex-direction:column;gap:2px;'
 						});
-						left.appendChild(smsEl('strong', {}, c.number || '未知号码'));
+						left.appendChild(smsEl('strong', {}, c.number || 'Неизвестный номер'));
 						left.appendChild(smsEl('span', { 'class': 'mt5700-hint' },
-							(c.count || 0) + ' 条 · ' + AtWs.formatFlow(c.bytes)
+							(c.count || 0) + ' SMS · ' + AtWs.formatFlow(c.bytes)
 							+ (c.lastContent ? ' · ' + c.lastContent : '')));
 						row.appendChild(left);
 
 						var right = smsEl('div', {
 							'style': 'flex:0 0 auto;display:flex;gap:6px;'
 						});
-						var viewBtn = Mt5700.button('查看', function () {
+						var viewBtn = Mt5700.button('Просмотр', function () {
 					viewArchive(c.number);
 				}, 'ghost');
-						var delBtn = Mt5700.button('删除', function () {
-							Mt5700.confirm('确定删除该会话的本地归档记录？', function () {
+						var delBtn = Mt5700.button('Удалить', function () {
+							Mt5700.confirm('Удалить локальный архив этого диалога?', function () {
 								dropArchiveConversation(c.number, false);
 							});
 						}, 'danger');
@@ -1411,9 +1414,9 @@ return L.view.extend({
 				box.appendChild(listEl);
 
 				var actions = smsEl('div', { 'class': 'mt5700-modal-footer' });
-				actions.appendChild(Mt5700.ghostButton('关闭', modal.close));
-				var purgeBtn = Mt5700.dangerButton('清空全部归档', function () {
-					Mt5700.confirm('确定清空全部本地归档记录？', function () {
+				actions.appendChild(Mt5700.ghostButton('Закрыть', modal.close));
+				var purgeBtn = Mt5700.dangerButton('Очистить весь архив', function () {
+					Mt5700.confirm('Очистить весь локальный архив?', function () {
 						dropArchiveConversation('', true);
 					});
 				});
@@ -1442,14 +1445,14 @@ return L.view.extend({
 
 			var optRow = smsEl('label', {
 				'class': 'mt5700-inline mt5700-sms-opt-row'
-			}, [chk, smsEl('span', {}, '同时删除本地记录文件')]);
+			}, [chk, smsEl('span', {}, 'Также удалить файл локальных записей')]);
 			if (!localOnly) {
 				box.appendChild(optRow);
 			}
 
 			var actions = smsEl('div', { 'class': 'mt5700-modal-footer' });
-			actions.appendChild(Mt5700.ghostButton('取消', modal.close));
-			var okBtn = Mt5700.dangerButton('删除', function () {
+			actions.appendChild(Mt5700.ghostButton('Отмена', modal.close));
+			var okBtn = Mt5700.dangerButton('Удалить', function () {
 				var alsoLocal = localOnly ? true : !!chk.checked;
 				modal.close();
 				onOk(alsoLocal);
@@ -1483,7 +1486,7 @@ return L.view.extend({
 				 * 只删本地那一份，删完立刻重绘。
 				 */
 				if (msg.archived) {
-					confirmDeleteModal('确定删除该条本地记录？', function () {
+					confirmDeleteModal('Удалить эту локальную запись?', function () {
 						dropLocalRecords([msg]).then(function () {
 							invalidateArchive(msg.number);
 							return refreshArchiveStats();
@@ -1493,17 +1496,17 @@ return L.view.extend({
 					}, { localOnly: true });
 					return;
 				}
-				Mt5700.warning('该条不在模组存储中，刷新后即消失');
+				Mt5700.warning('Этого сообщения нет в памяти модема; оно исчезнет после обновления');
 				return;
 			}
-			confirmDeleteModal('确定删除该短信？', function (alsoLocal) {
+			confirmDeleteModal('Удалить это сообщение?', function (alsoLocal) {
 				AtWs.client.sms('delete', { indices: idxs }).then(function (res) {
 					if (!res.success) {
-						Mt5700.error(String(res.error || '删除失败'));
+						Mt5700.error(String(res.error || 'Ошибка удаления'));
 					} else if ((res.result || {}).deleted > 0) {
-						Mt5700.success('删除成功');
+						Mt5700.success('Удалено');
 				} else {
-					Mt5700.error('模组未能删除该短信');
+					Mt5700.error('Модему не удалось удалить это сообщение');
 				}
 					/* 勾选了才动本地留档；删不动只提示，不影响上面已完成的删除 */
 					if (alsoLocal) {
@@ -1513,7 +1516,7 @@ return L.view.extend({
 					}
 					return refreshAll();
 				}).catch(function () {
-					Mt5700.error('删除失败');
+					Mt5700.error('Ошибка удаления');
 					return refreshAll();
 				});
 			});
@@ -1521,7 +1524,7 @@ return L.view.extend({
 
 		/* 批量删除：勾选条目后按批下发，并可选同步删除本地归档 */
 		function batchDelete() {
-			var modal = smsModal('批量删除短信');
+			var modal = smsModal('Массовое удаление SMS');
 			var box = modal.box;
 			var listEl = smsEl('div', { 'class': 'mt5700-agree-list mt5700-sms-modal-list' });
 			var checked = [];
@@ -1535,13 +1538,13 @@ return L.view.extend({
 			 * 条目复选框是禁用的，全选不能把它们算进去。
 			 */
 			var selectAllChk = smsEl('input', { type: 'checkbox' });
-			selectAllChk.setAttribute('aria-label', '全选可删除的短信');
+			selectAllChk.setAttribute('aria-label', 'Выбрать все SMS, которые можно удалить');
 			var selectAllCount = smsEl('span', {
 				'class': 'mt5700-sms-selectall-count'
 			}, '');
 			var selectAllRow = smsEl('label', { 'class': 'mt5700-sms-selectall' }, [
 				selectAllChk,
-				smsEl('span', { 'class': 'mt5700-sms-selectall-label' }, '全选'),
+				smsEl('span', { 'class': 'mt5700-sms-selectall-label' }, 'Выбрать все'),
 				selectAllCount
 			]);
 
@@ -1556,8 +1559,8 @@ return L.view.extend({
 					if (p.chk.checked) selected++;
 				});
 				selectAllCount.textContent = can.length
-					? '已选 ' + selected + ' / ' + can.length + ' 条'
-					: '没有可删除的短信';
+					? 'Выбрано ' + selected + ' / ' + can.length
+					: 'Нет SMS для удаления';
 				selectAllChk.disabled = !can.length;
 				selectAllChk.checked = can.length > 0 && selected === can.length;
 				selectAllChk.indeterminate = selected > 0 && selected < can.length;
@@ -1610,9 +1613,9 @@ return L.view.extend({
 				});
 				row.appendChild(chk);
 
-				var label = (m.type === 'sent' ? '[发] ' : '[收] ')
-					+ (m.number || '未知号码') + '：';
-				label += m.error ? '短信解析失败：' + m.error : (m.content || '').slice(0, 30);
+				var label = (m.type === 'sent' ? '[Исх] ' : '[Вх] ')
+					+ (m.number || 'Неизвестный номер') + ': ';
+				label += m.error ? 'Ошибка разбора SMS: ' + m.error : (m.content || '').slice(0, 30);
 				row.appendChild(smsEl('span', {
 					'class': 'mt5700-hint mt5700-sms-pick-text'
 				}, label));
@@ -1620,7 +1623,7 @@ return L.view.extend({
 			});
 
 			if (!messages.length) {
-				listEl.appendChild(Mt5700.empty('当前会话没有可删除的短信'));
+				listEl.appendChild(Mt5700.empty('В этом диалоге нет SMS для удаления'));
 			}
 			updatePickCount();
 			box.appendChild(listEl);
@@ -1629,17 +1632,17 @@ return L.view.extend({
 			var alsoLocalChk = smsEl('input', { type: 'checkbox' });
 			var optRow = smsEl('label', {
 				'class': 'mt5700-inline mt5700-sms-opt-row'
-			}, [alsoLocalChk, smsEl('span', {}, '同时删除本地记录文件')]);
+			}, [alsoLocalChk, smsEl('span', {}, 'Также удалить файл локальных записей')]);
 			box.appendChild(optRow);
 
 			var actions = smsEl('div', { 'class': 'mt5700-modal-footer' });
-			actions.appendChild(Mt5700.ghostButton('取消', modal.close));
+			actions.appendChild(Mt5700.ghostButton('Отмена', modal.close));
 
-			var confirmBtn = Mt5700.dangerButton('删除所选', function () {
+			var confirmBtn = Mt5700.dangerButton('Удалить выбранные', function () {
 				var alsoLocal = !!alsoLocalChk.checked;
 				modal.close();
 				if (!checked.length) {
-					Mt5700.warning('请先选择要删除的短信');
+					Mt5700.warning('Сначала выберите SMS для удаления');
 					return;
 				}
 				/* 一次事务里删完：后端逐条 AT+CMGD，中途不会被别的命令插进来 */
@@ -1658,7 +1661,7 @@ return L.view.extend({
 					 */
 					var hasArchived = checked.some(function (m) { return m.archived; });
 					if (!hasArchived) {
-						Mt5700.warning('所选条目都不在模组存储中');
+						Mt5700.warning('Выбранные сообщения отсутствуют в памяти модема');
 						return;
 					}
 					dropLocalRecords(checked).then(function () {
@@ -1681,7 +1684,7 @@ return L.view.extend({
 							return AtWs.client.sms('delete', { indices: chunk })
 						.then(function (res) {
 										if (!res.success) {
-							throw new Error(String(res.error || '批量删除失败'));
+							throw new Error(String(res.error || 'Ошибка массового удаления'));
 										}
 							var r = res.result || {};
 										total.deleted += (r.deleted || 0);
@@ -1691,15 +1694,15 @@ return L.view.extend({
 					})(idxs.slice(c, c + SMS_DELETE_CHUNK));
 				}
 				chain.then(function () {
-					Mt5700.success('已删除 ' + total.deleted + ' 条'
-							+ (total.failed ? '，' + total.failed + ' 条失败' : ''));
+					Mt5700.success('Удалено SMS: ' + total.deleted
+							+ (total.failed ? ', не удалось: ' + total.failed : ''));
 					if (alsoLocal) {
 						return dropLocalRecords(checked);
 					}
 					return refreshAll();
 				}).catch(function (e) {
 					/* 半途失败也要回读一次：已经删掉的那些不该还留在界面上 */
-					Mt5700.error(String((e && e.message) || '批量删除失败'));
+					Mt5700.error(String((e && e.message) || 'Ошибка массового удаления'));
 					if (alsoLocal) {
 						return dropLocalRecords(checked);
 					}
@@ -1744,7 +1747,7 @@ return L.view.extend({
 			 * 正文、时间、序号都必须以模组里读到的为准。
 			 */
 			refreshAll();
-			Mt5700.info('收到新短信');
+			Mt5700.info('Получено новое SMS');
 		};
 		AtWs.client.subscribe(newSmsHandler);
 

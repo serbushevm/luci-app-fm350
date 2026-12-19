@@ -132,7 +132,7 @@ function sinrFromRaw(v) {
  * 手册未定义 3 / 5，FM350-GL 也不支持 TD-SCDMA / CDMA，故不再自行编造
  * 制式名。与后端 signal.rs::cell_rat_text 保持一致。 */
 var RAT_NAME = {
-	0: '无网络', 2: '3G WCDMA', 4: '4G LTE', 9: '5G NR'
+	0: 'Нет сети', 2: '3G WCDMA', 4: '4G LTE', 9: '5G NR'
 };
 
 /* AT+GTACT 的 <rat>，手册 §11.1.14 Defined Values 共 8 个合法值。
@@ -142,18 +142,18 @@ var RAT_NAME = {
  * 无法区分用户当初设的是 10 还是 20，界面必须把这个不确定性说出来，
  * 不能把 20 标成「自动」。 */
 var GTACT_MODE = {
-	1:  { label: '仅 3G（UMTS）', desc: '仅驻留 UMTS，无 3G 覆盖时脱网' },
-	2:  { label: '仅 4G（LTE）', desc: '仅驻留 4G 网络，5G 不可用' },
-	4:  { label: '4G + 3G', desc: 'LTE/UMTS 双模，5G 不可用' },
-	10: { label: '自动（Automatic）', desc: '手册定义的自动模式；注意设置后查询会回显为 20（手册 Note 6）' },
-	14: { label: '仅 5G（NR）', desc: '仅驻留 5G 网络，无 5G 覆盖时脱网' },
-	16: { label: '5G + 3G', desc: 'NR-RAN/WCDMA，不含 LTE' },
-	17: { label: '5G + 4G', desc: 'NR-RAN/LTE，不含 WCDMA（国内常用组合）' },
-	20: { label: '5G + 4G + 3G（三模全开）', desc: '并非「自动」，而是三种制式同时允许。设置 10 后查询也会回显 20（手册 Note 6），故读到 20 时无法反推原设置' }
+	1:  { label: 'Только 3G (UMTS)', desc: 'Только UMTS; без покрытия 3G сеть пропадает' },
+	2:  { label: 'Только 4G (LTE)', desc: 'Только 4G, 5G недоступен' },
+	4:  { label: '4G + 3G', desc: 'Двухрежимный LTE/UMTS, 5G недоступен' },
+	10: { label: 'Авто (Automatic)', desc: 'Автоматический режим согласно руководству; учтите, что после установки при запросе возвращается 20 (примечание 6 руководства)' },
+	14: { label: 'Только 5G (NR)', desc: 'Только 5G; без покрытия 5G сеть пропадает' },
+	16: { label: '5G + 3G', desc: 'NR-RAN/WCDMA, без LTE' },
+	17: { label: '5G + 4G', desc: 'NR-RAN/LTE, без WCDMA (частая комбинация в Китае)' },
+	20: { label: '5G + 4G + 3G (все три режима)', desc: 'Это не «авто», а одновременное разрешение всех трёх режимов. После установки значения 10 при запросе также возвращается 20 (примечание 6 руководства), поэтому по значению 20 нельзя восстановить исходную настройку' }
 };
 
 /* <PreferredAct1> / <PreferredAct2>，手册 §11.1.14：合法值仅 2 / 3 / 6。 */
-var PREF_ACT_NAME = { 2: 'WCDMA 优先', 3: 'LTE 优先', 6: 'NR 优先' };
+var PREF_ACT_NAME = { 2: 'WCDMA', 3: 'LTE', 6: 'NR' };
 
 /* 频段编码 -> 频段名。
  *
@@ -207,10 +207,10 @@ function lteBandName(n) {
 function bandName(code, rat) {
 	var c = ('' + code).trim();
 	var n = parseInt(c, 10);
-	if (!isFinite(n)) return '编号 ' + c;
-	if (rat === 4) return lteBandName(n) || ('编号 ' + n);
-	if (rat === 9) return nrBandName(c) || ('编号 ' + n);
-	return nrBandName(c) || lteBandName(n) || ('编号 ' + n);
+	if (!isFinite(n)) return '№ ' + c;
+	if (rat === 4) return lteBandName(n) || ('№ ' + n);
+	if (rat === 9) return nrBandName(c) || ('№ ' + n);
+	return nrBandName(c) || lteBandName(n) || ('№ ' + n);
 }
 
 /* 频段分组：判定依据与 bandName 一致（手册 §11.1.14 / §11.1.16）。
@@ -251,10 +251,10 @@ function gtactBandLabel(code) {
 	var kind = gtactBandKind(code);
 	if (kind === 'umts') {
 		var ub = parseInt(code, 10);
-		return UMTS_BAND_NAME[ub] || ('编号 ' + code);
+		return UMTS_BAND_NAME[ub] || ('№ ' + code);
 	}
-	if (kind === 'auto') return '自动选频';
-	return bandName(code) || ('编号 ' + code);
+	if (kind === 'auto') return 'Автовыбор';
+	return bandName(code) || ('№ ' + code);
 }
 
 /* 一键预设。
@@ -275,11 +275,11 @@ function gtactBandLabel(code) {
  * （1 = BAND_UMTS_I），rat=20 含 WCDMA，极易被当成锁 3G 频段。
  */
 var BAND_PRESETS = [
-	{ id: 'auto', label: '恢复默认（全频段）', hint: '三模全开、不限频段（手册 RAT 组合表合法行：20 + 两个优先位未填）', args: '20' },
-	{ id: 'nr_main', label: '5G 主力频段', hint: 'n41 / n78 / n79，国内 5G 核心主频；NR 优先于 LTE', args: '20,6,3,5041,5078,5079' },
-	{ id: 'nr_all', label: '5G 全频段', hint: '锁定模组支持的全部 5G 频段；NR 优先于 LTE', args: '20,6,3,5020,5025,5028,5030,5038,5040,5041,5048,5066,5071,5077,5078,5079' },
-	{ id: 'lte_main', label: '4G 主力频段', hint: 'B1 / B3 / B5 / B8；LTE 优先于 NR。注意手册 Note 5：锁 LTE 频段不影响 NR 频段配置，如需彻底禁用 5G 请改用「仅 4G」制式', args: '20,3,6,101,103,105,108' },
-	{ id: 'mixed', label: '5G + 4G 黄金组合', hint: 'B1/B3/B5/B8 + n41/n78/n79，兼顾速率与回落覆盖；NR 优先于 LTE', args: '20,6,3,101,103,105,108,5041,5078,5079' }
+	{ id: 'auto', label: 'По умолчанию (все диапазоны)', hint: 'Все три режима, без ограничения диапазонов (допустимая строка таблицы комбинаций RAT по руководству: 20 + два незаполненных слота приоритета)', args: '20' },
+	{ id: 'nr_main', label: 'Основные диапазоны 5G', hint: 'n41 / n78 / n79 — основные частоты 5G в Китае; NR приоритетнее LTE', args: '20,6,3,5041,5078,5079' },
+	{ id: 'nr_all', label: 'Все диапазоны 5G', hint: 'Заблокировать все поддерживаемые модемом диапазоны 5G; NR приоритетнее LTE', args: '20,6,3,5020,5025,5028,5030,5038,5040,5041,5048,5066,5071,5077,5078,5079' },
+	{ id: 'lte_main', label: 'Основные диапазоны 4G', hint: 'B1 / B3 / B5 / B8; LTE приоритетнее NR. Примечание 5 руководства: блокировка диапазонов LTE не влияет на настройку диапазонов NR; чтобы полностью отключить 5G, выберите режим «Только 4G»', args: '20,3,6,101,103,105,108' },
+	{ id: 'mixed', label: '5G + 4G (оптимальная комбинация)', hint: 'B1/B3/B5/B8 + n41/n78/n79 — скорость и покрытие при fallback; NR приоритетнее LTE', args: '20,6,3,101,103,105,108,5041,5078,5079' }
 ];
 
 function arfcnToBandLabel(arfcn, rat) {
@@ -427,7 +427,7 @@ function parseGtccinfo(text) {
 		var cell = {
 			serving: isServing,
 			rat: rat,
-			ratName: RAT_NAME[rat] || ('制式 ' + rat),
+			ratName: RAT_NAME[rat] || ('Режим ' + rat),
 			mcc: f[2] || '',
 			mnc: f[3] || '',
 			tac: f[4] || '',
@@ -450,7 +450,7 @@ function parseGtccinfo(text) {
 			cell.bandGuessed = !!guess;
 		} else if (L && L.bandEnc === 'umts') {
 			var ub = parseInt(rawBand, 10);
-			cell.band = UMTS_BAND_NAME[ub] || ('编号 ' + rawBand);
+			cell.band = UMTS_BAND_NAME[ub] || ('№ ' + rawBand);
 			cell.bandGuessed = false;
 		} else {
 			/* 模组上报的是编码：必须解码后再展示，否则同表内会出现
@@ -477,7 +477,7 @@ function parseGtccinfo(text) {
  * 下发的是 `20,6,3,6,3,…` —— 6/3 在手册里是 <umts_band>，
  * 结果是去锁了两个 3G 频段。 */
 function parseGtact(text) {
-	var out = { mode: null, modeLabel: '未知', modeDesc: '', pref: [], prefNames: [], bands: [], raw: '' };
+	var out = { mode: null, modeLabel: 'Неизвестно', modeDesc: '', pref: [], prefNames: [], bands: [], raw: '' };
 	if (typeof text !== 'string') return out;
 	var m = text.match(/\+GTACT:\s*([^\r\n]*)/);
 	if (!m) return out;
@@ -489,14 +489,14 @@ function parseGtact(text) {
 		out.mode = mode;
 		var info = GTACT_MODE[mode];
 		if (info) { out.modeLabel = info.label; out.modeDesc = info.desc; }
-		else { out.modeLabel = '自定义模式（' + mode + '）'; }
+		else { out.modeLabel = 'Пользовательский режим (' + mode + ')'; }
 	}
 	for (var i = 1; i <= 2 && i < parts.length; i++) {
 		var pv = parts[i].trim();
 		if (!/^\d+$/.test(pv)) continue;      // 空位 = 未指定，跳过
 		var pn = parseInt(pv, 10);
 		out.pref.push(pn);
-		out.prefNames.push(PREF_ACT_NAME[pn] || ('非法优先值 ' + pn));
+		out.prefNames.push(PREF_ACT_NAME[pn] || ('недопустимое значение ' + pn));
 	}
 	for (var j = 3; j < parts.length; j++) {
 		var v = parts[j].trim();
@@ -865,24 +865,24 @@ var DYNAMIC_ICONS = {
 
 /* 信号强度分级评价 */
 function gradeOf(kind, v) {
-	if (v == null || !isFinite(v)) return { level: 0, text: '未测量', color: '#94a3b8', cls: 'muted' };
+	if (v == null || !isFinite(v)) return { level: 0, text: 'Не измерено', color: '#94a3b8', cls: 'muted' };
 	if (kind === 'rsrp') {
-		if (v >= -85) return { level: 4, text: '极佳', color: '#10b981', cls: 'ok' };
-		if (v >= -95) return { level: 3, text: '良好', color: '#059669', cls: 'ok' };
-		if (v >= -105) return { level: 2, text: '中等', color: '#f59e0b', cls: 'warn' };
-		if (v >= -115) return { level: 1, text: '较弱', color: '#f97316', cls: 'warn' };
-		return { level: 1, text: '极弱', color: '#ef4444', cls: 'danger' };
+		if (v >= -85) return { level: 4, text: 'Отлично', color: '#10b981', cls: 'ok' };
+		if (v >= -95) return { level: 3, text: 'Хорошо', color: '#059669', cls: 'ok' };
+		if (v >= -105) return { level: 2, text: 'Удовлетворительно', color: '#f59e0b', cls: 'warn' };
+		if (v >= -115) return { level: 1, text: 'Слабо', color: '#f97316', cls: 'warn' };
+		return { level: 1, text: 'Очень слабо', color: '#ef4444', cls: 'danger' };
 	}
 	if (kind === 'rsrq') {
-		if (v >= -10) return { level: 4, text: '极佳', color: '#10b981', cls: 'ok' };
-		if (v >= -15) return { level: 3, text: '良好', color: '#059669', cls: 'ok' };
-		if (v >= -20) return { level: 2, text: '中等', color: '#f59e0b', cls: 'warn' };
-		return { level: 1, text: '较差', color: '#ef4444', cls: 'danger' };
+		if (v >= -10) return { level: 4, text: 'Отлично', color: '#10b981', cls: 'ok' };
+		if (v >= -15) return { level: 3, text: 'Хорошо', color: '#059669', cls: 'ok' };
+		if (v >= -20) return { level: 2, text: 'Удовлетворительно', color: '#f59e0b', cls: 'warn' };
+		return { level: 1, text: 'Плохо', color: '#ef4444', cls: 'danger' };
 	}
-	if (v >= 20) return { level: 4, text: '极佳', color: '#10b981', cls: 'ok' };
-	if (v >= 13) return { level: 3, text: '良好', color: '#059669', cls: 'ok' };
-	if (v >= 0) return { level: 2, text: '一般', color: '#f59e0b', cls: 'warn' };
-	return { level: 1, text: '较差', color: '#ef4444', cls: 'danger' };
+	if (v >= 20) return { level: 4, text: 'Отлично', color: '#10b981', cls: 'ok' };
+	if (v >= 13) return { level: 3, text: 'Хорошо', color: '#059669', cls: 'ok' };
+	if (v >= 0) return { level: 2, text: 'Средне', color: '#f59e0b', cls: 'warn' };
+	return { level: 1, text: 'Плохо', color: '#ef4444', cls: 'danger' };
 }
 
 function signalMeter(grade) {
@@ -907,8 +907,8 @@ function confirmDanger(title, body, okText) {
 				E('h4', {}, title),
 				E('p', {}, body),
 				E('div', { 'style': 'display:flex;gap:10px;justify-content:flex-end' }, [
-					E('button', { 'class': 'fm350-btn-ghost', 'click': function() { done(false); } }, '取消'),
-					E('button', { 'class': 'fm350-btn-glass', 'click': function() { done(true); } }, okText || '立即确认')
+					E('button', { 'class': 'fm350-btn-ghost', 'click': function() { done(false); } }, 'Отмена'),
+					E('button', { 'class': 'fm350-btn-glass', 'click': function() { done(true); } }, okText || 'Подтвердить')
 				])
 			])
 		]);
@@ -1002,7 +1002,7 @@ function applySignal(state, sig) {
 	if (sig.sinr != null) s.sinr = sig.sinr;
 	if (sig.band) {
 		s.band = sig.band;
-		s.bandGuessed = (typeof sig.band_source === 'string' && sig.band_source.indexOf('推算') >= 0);
+		s.bandGuessed = (typeof sig.band_source === 'string' && sig.band_source.indexOf('Расчёт') >= 0);
 	}
 	if (sig.rat) s.ratName = sig.rat;
 }
@@ -1036,7 +1036,7 @@ function buildSituation(state, host) {
 	};
 
 	var bandText = '—';
-	if (s) bandText = s.band ? s.band + (s.bandGuessed ? ' (推算)' : '') : '未知';
+	if (s) bandText = s.band ? s.band + (s.bandGuessed ? ' (расчёт)' : '') : 'Неизвестно';
 
 	var rsrpGrade = gradeOf('rsrp', s ? s.rsrp : null);
 	var rsrqGrade = gradeOf('rsrq', s ? s.rsrq : null);
@@ -1046,40 +1046,40 @@ function buildSituation(state, host) {
 	var lockBadge = state.emm.locked ? 'fm350-badge lock' : 'fm350-badge muted';
 
 	var kpis = [
-		kpiBox('驻留网络制式', s ? s.ratName : '—', null,
+		kpiBox('Режим сети', s ? s.ratName : '—', null,
 			E('span', { 'class': ratBadge }, [
 				E('i', { 'class': 'fm350-dot pulse' }),
-				s ? (s.rat === 9 ? '5G 活跃' : '4G 活跃') : '未就绪'
+				s ? (s.rat === 9 ? '5G активен' : '4G активен') : 'Не готово'
 			])
 		),
-		kpiBox('工作频段 Band', bandText, null),
-		kpiBox('物理基站 PCI', s && s.pci ? s.pci : '—', null),
-		kpiBox('下行载波频点', s && s.arfcn ? s.arfcn : '—', null),
-		kpiBox('信号接收功率 RSRP', fmtNum(s ? s.rsrp : null, 0), 'dBm',
+		kpiBox('Рабочий диапазон (Band)', bandText, null),
+		kpiBox('PCI базовой станции', s && s.pci ? s.pci : '—', null),
+		kpiBox('Частота несущей (вниз)', s && s.arfcn ? s.arfcn : '—', null),
+		kpiBox('Мощность сигнала RSRP', fmtNum(s ? s.rsrp : null, 0), 'dBm',
 			E('span', { 'class': 'fm350-badge ' + rsrpGrade.cls }, rsrpGrade.text)
 		),
-		kpiBox('信号接收质量 RSRQ', fmtNum(s ? s.rsrq : null, 1), 'dB',
+		kpiBox('Качество сигнала RSRQ', fmtNum(s ? s.rsrq : null, 1), 'dB',
 			E('span', { 'class': 'fm350-badge ' + rsrqGrade.cls }, rsrqGrade.text)
 		),
-		kpiBox('无线信噪比 SINR', fmtNum(s ? s.sinr : null, 1), 'dB',
+		kpiBox('Сигнал/шум SINR', fmtNum(s ? s.sinr : null, 1), 'dB',
 			E('span', { 'class': 'fm350-badge ' + sinrGrade.cls }, sinrGrade.text)
 		),
-		kpiBox('小区锁定状态', gtactSummary(state.gtact), null,
-			E('span', { 'class': lockBadge }, state.emm.locked ? '已物理锁定' : '自由驻留'),
+		kpiBox('Состояние блокировки соты', gtactSummary(state.gtact), null,
+			E('span', { 'class': lockBadge }, state.emm.locked ? 'Сота заблокирована' : 'Автовыбор соты'),
 			'is-wide'
 		)
 	];
 
 	return E('div', { 'class': 'fm350-glass-card' }, [
 		E('div', { 'class': 'fm350-card-header' }, [
-			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.radar(state.scanning), '实时网络态势与射频指标']),
+			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.radar(state.scanning), 'Состояние сети и радиопоказатели']),
 			E('span', { 'class': 'fm350-badge ' + (s ? 'ok' : 'muted') }, [
 				E('i', { 'class': 'fm350-dot ' + (s ? 'pulse' : '') }),
-				s ? '模组射频已在线' : '等待信号同步'
+				s ? 'Радиочасть модема активна' : 'Ожидание синхронизации сигнала'
 			])
 		]),
 		E('p', { 'class': 'fm350-net2-sub' },
-			'毫秒级遥测模组实时射频物理层指标。所有数据由底层 AT 通道直出换算，杜绝插值造假。'),
+			'Телеметрия физических показателей радиочасти модема в реальном времени. Все данные получены напрямую по AT-каналу, без интерполяции и приукрашивания.'),
 		E('div', { 'class': 'fm350-kpi-grid' }, kpis),
 		buildTrend(state),
 		buildDiagnose(state)
@@ -1091,7 +1091,7 @@ function buildTrend(state) {
 	var pts = state.history.filter(function(h) { return h.rsrp != null; });
 	if (pts.length < 2) {
 		return E('div', { 'class': 'fm350-trend-container', 'style': 'text-align:center;padding:24px;font-size:12.5px;color:var(--fm-text-muted)' },
-			'至少需要连续采样 2 次以绘制射频时序图。请点击下方「立即扫描」或开启自动轮询。');
+			'Для графика по времени нужно не менее 2 последовательных замеров. Нажмите «Сканировать все частоты» ниже или включите автоопрос.');
 	}
 
 	var show = pts.slice(-40);
@@ -1144,10 +1144,10 @@ function buildTrend(state) {
 
 	return E('div', { 'class': 'fm350-trend-container' }, [
 		E('div', { 'style': 'display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;' }, [
-			E('span', { 'style': 'font-size:11.5px;font-weight:600;color:var(--fm-text-muted)' }, '时域射频波动曲线 (最近采样 40 点)'),
+			E('span', { 'style': 'font-size:11.5px;font-weight:600;color:var(--fm-text-muted)' }, 'Динамика радиопоказателей по времени (последние 40 замеров)'),
 			E('div', { 'style': 'display:flex;gap:12px;font-size:11px;' }, [
-				E('span', { 'style': 'color:#2563eb;font-weight:600' }, '● RSRP 强度 (dBm)'),
-				E('span', { 'style': 'color:#10b981;font-weight:600' }, '■ SINR 质噪比 (dB)')
+				E('span', { 'style': 'color:#2563eb;font-weight:600' }, '● Уровень RSRP (dBm)'),
+				E('span', { 'style': 'color:#10b981;font-weight:600' }, '■ SINR (dB)')
 			])
 		]),
 		parseSvg(svg)
@@ -1160,20 +1160,20 @@ function buildDiagnose(state) {
 	var list = [];
 
 	if (!s) {
-		list.push(E('div', { 'class': 'fm350-net2-diag warn' }, '模组尚未捕获有效驻留小区信号，建议执行「立即扫描」。'));
+		list.push(E('div', { 'class': 'fm350-net2-diag warn' }, 'Модем ещё не захватил сигнал обслуживающей соты; рекомендуется выполнить «Сканировать все частоты».'));
 		return E('div', { 'class': 'fm350-diag-grid' }, list);
 	}
 
 	if (s.rsrp != null) {
 		if (s.rsrp < -110) {
 			list.push(E('div', { 'class': 'fm350-net2-diag danger' },
-				'🚨 弱覆盖预警：当前 RSRP 为 ' + fmtNum(s.rsrp, 0) + ' dBm，极易发生调制降阶或掉网，建议微调天线极化方向或外接高增益天线。'));
+				'🚨 Слабое покрытие: текущий RSRP ' + fmtNum(s.rsrp, 0) + ' dBm — высок риск снижения модуляции или потери сети; попробуйте изменить поляризацию антенны или подключить внешнюю антенну с большим коэффициентом усиления.'));
 		} else if (s.rsrp < -100) {
 			list.push(E('div', { 'class': 'fm350-net2-diag warn' },
-				'⚠️ 覆盖边缘：信号接收功率 ' + fmtNum(s.rsrp, 0) + ' dBm，处于小区边缘盲区边缘。'));
+				'⚠️ Край покрытия: мощность сигнала ' + fmtNum(s.rsrp, 0) + ' dBm, вы на границе зоны уверенного приёма соты.'));
 		} else {
 			list.push(E('div', { 'class': 'fm350-net2-diag ok' },
-				'✨ 射频链路良好：当前物理信道信号强度充足 (' + fmtNum(s.rsrp, 0) + ' dBm)。'));
+				'✨ Радиоканал хороший: уровень сигнала физического канала достаточный (' + fmtNum(s.rsrp, 0) + ' dBm).'));
 		}
 	}
 
@@ -1182,18 +1182,18 @@ function buildDiagnose(state) {
 		var strong = coAll.filter(function(n) { return n.rsrp != null && s.rsrp != null && n.rsrp > s.rsrp - 6; });
 		if (strong.length) {
 			list.push(E('div', { 'class': 'fm350-net2-diag warn' },
-				'⚡ 强同频干扰源：检测到 ' + strong.length + ' 个强同频邻区信号相差不足 6 dB (最强 PCI: ' + (strong[0].pci || '—') + ' / ' + fmtNum(strong[0].rsrp, 0) + ' dBm)，可能压制下行速率，建议手动锁定至纯净 PCI。'));
+				'⚡ Сильный источник помех: обнаружено соседних сот на той же частоте с разницей менее 6 dB: ' + strong.length + ' (самый сильный PCI: ' + (strong[0].pci || '—') + ' / ' + fmtNum(strong[0].rsrp, 0) + ' dBm) — возможно ограничение нисходящей скорости; рекомендуется вручную заблокировать чистый PCI.'));
 		}
 	}
 
 	if (state.pciChanges >= 2) {
 		list.push(E('div', { 'class': 'fm350-net2-diag warn' },
-			'🔄 乒乓重选警报：会话期间物理基站 PCI 已发生 ' + state.pciChanges + ' 次跳变，建议进行物理小区锁定以固化路由。'));
+			'🔄 Пинг-понг переизбрания: число смен PCI физической соты за сессию: ' + state.pciChanges + '. Рекомендуется заблокировать физическую соту, чтобы зафиксировать маршрут.'));
 	}
 
 	if (state.emm.locked) {
 		list.push(E('div', { 'class': 'fm350-net2-diag ok' },
-			'🔒 锁定防护生效：设备已锁定于专有物理小区，漫游及自动重选已被隔离。'));
+			'🔒 Блокировка активна: устройство закреплено за выбранной физической сотой, роуминг и автоперевыбор отключены.'));
 	}
 
 	return E('div', { 'class': 'fm350-diag-grid' }, list);
@@ -1206,13 +1206,13 @@ function buildNeighbors(state, host) {
 	var scanBtn = E('button', {
 		'class': 'fm350-btn-glass',
 		'click': function() { doScan(state, host); }
-	}, [DYNAMIC_ICONS.radar(state.scanning), state.scanning ? '正在扫描基站…' : '立即全频扫描']);
+	}, [DYNAMIC_ICONS.radar(state.scanning), state.scanning ? 'Сканирование базовых станций…' : 'Сканировать все частоты']);
 
 	var autoSel = E('select', { 'class': 'fm350-glass-input' }, [
-		E('option', { 'value': '0' }, '关闭自动扫描'),
-		E('option', { 'value': '30000' }, '每 30 秒轮询'),
-		E('option', { 'value': '60000' }, '每 1 分钟轮询'),
-		E('option', { 'value': '300000' }, '每 5 分钟轮询')
+		E('option', { 'value': '0' }, 'Без автосканирования'),
+		E('option', { 'value': '30000' }, 'Каждые 30 секунд'),
+		E('option', { 'value': '60000' }, 'Каждую минуту'),
+		E('option', { 'value': '300000' }, 'Каждые 5 минут')
 	]);
 	autoSel.value = String(state.intervalMs || 0);
 	autoSel.addEventListener('change', function(ev) {
@@ -1220,7 +1220,7 @@ function buildNeighbors(state, host) {
 	});
 
 	var ratSel = E('select', { 'class': 'fm350-glass-input' }, [
-		E('option', { 'value': '' }, '全部制式'),
+		E('option', { 'value': '' }, 'Все режимы'),
 		E('option', { 'value': '9' }, '5G NR'),
 		E('option', { 'value': '4' }, '4G LTE')
 	]);
@@ -1231,10 +1231,10 @@ function buildNeighbors(state, host) {
 	});
 
 	var minSel = E('select', { 'class': 'fm350-glass-input' }, [
-		E('option', { 'value': '' }, '所有信号强度'),
-		E('option', { 'value': '-85' }, '≥ -85 dBm (极佳)'),
-		E('option', { 'value': '-95' }, '≥ -95 dBm (良)'),
-		E('option', { 'value': '-105' }, '≥ -105 dBm (中等)')
+		E('option', { 'value': '' }, 'Любой уровень сигнала'),
+		E('option', { 'value': '-85' }, '≥ -85 dBm (отлично)'),
+		E('option', { 'value': '-95' }, '≥ -95 dBm (хорошо)'),
+		E('option', { 'value': '-105' }, '≥ -105 dBm (средне)')
 	]);
 	minSel.value = (state.filterMinRsrp == null) ? '' : String(state.filterMinRsrp);
 	minSel.addEventListener('change', function(ev) {
@@ -1245,16 +1245,16 @@ function buildNeighbors(state, host) {
 	var tbody = E('tbody');
 	var table = E('table', { 'class': 'fm350-net2-table' }, [
 		E('thead', {}, [E('tr', {}, [
-			E('th', {}, '基站属性'),
-			E('th', {}, '制式'),
-			E('th', {}, '频段'),
-			E('th', { 'data-key': 'arfcn' }, '频点 ARFCN ↕'),
-			E('th', { 'data-key': 'pci' }, '物理小区 PCI ↕'),
-			E('th', {}, '基站标识 ECI/NCI'),
-			E('th', { 'data-key': 'rsrp' }, 'RSRP 强度 ↕'),
-			E('th', { 'data-key': 'rsrq' }, 'RSRQ 质量 ↕'),
-			E('th', { 'data-key': 'sinr' }, 'SINR 信噪比 ↕'),
-			E('th', { 'style': 'text-align:right' }, '快捷操作')
+			E('th', {}, 'Тип соты'),
+			E('th', {}, 'Режим'),
+			E('th', {}, 'Диапазон'),
+			E('th', { 'data-key': 'arfcn' }, 'ARFCN ↕'),
+			E('th', { 'data-key': 'pci' }, 'PCI ↕'),
+			E('th', {}, 'ID БС ECI/NCI'),
+			E('th', { 'data-key': 'rsrp' }, 'RSRP ↕'),
+			E('th', { 'data-key': 'rsrq' }, 'RSRQ ↕'),
+			E('th', { 'data-key': 'sinr' }, 'SINR ↕'),
+			E('th', { 'style': 'text-align:right' }, 'Действия')
 		])]),
 		tbody
 	]);
@@ -1275,27 +1275,27 @@ function buildNeighbors(state, host) {
 
 	var card = E('div', { 'class': 'fm350-glass-card' }, [
 		E('div', { 'class': 'fm350-card-header' }, [
-			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.radar(state.scanning), '周边基站感知与邻区扫描']),
-			E('span', { 'class': 'fm350-badge ok' }, 'GTCCINFO 引擎')
+			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.radar(state.scanning), 'Обнаружение базовых станций и сканирование соседних сот']),
+			E('span', { 'class': 'fm350-badge ok' }, 'Движок GTCCINFO')
 		]),
 		E('p', { 'class': 'fm350-net2-sub' },
-			'监听当前地理位置下空口下行同步信令。支持点击表头多维排序，无感静默扫描不中断当前链路。'),
+			'Прослушивание нисходящих синхронизирующих сигналов радиоинтерфейса в текущем местоположении. Сортировка по любому столбцу нажатием на заголовок; фоновое сканирование не прерывает текущее соединение.'),
 		E('div', { 'class': 'fm350-neighbor-toolbar' }, [
 			scanBtn,
 			E('label', { 'class': 'fm350-control-field' }, [
-				E('span', { 'class': 'fm350-control-label' }, '自动轮询'),
+				E('span', { 'class': 'fm350-control-label' }, 'Автоопрос'),
 				autoSel
 			]),
 			E('label', { 'class': 'fm350-control-field' }, [
-				E('span', { 'class': 'fm350-control-label' }, '制式过滤'),
+				E('span', { 'class': 'fm350-control-label' }, 'Фильтр по режиму'),
 				ratSel
 			]),
 			E('label', { 'class': 'fm350-control-field' }, [
-				E('span', { 'class': 'fm350-control-label' }, '信号阈值'),
+				E('span', { 'class': 'fm350-control-label' }, 'Порог сигнала'),
 				minSel
 			])
 		]),
-		E('div', { 'class': 'fm350-table-scroll-hint' }, '← 左右滑动查看全部列 →'),
+		E('div', { 'class': 'fm350-table-scroll-hint' }, '← Проведите влево или вправо, чтобы увидеть все столбцы →'),
 		E('div', { 'class': 'fm350-table-wrap' }, table)
 	]);
 
@@ -1336,7 +1336,7 @@ function refreshTable(state, host) {
 	if (!list.length) {
 		tbody.appendChild(E('tr', {}, [
 			E('td', { 'colspan': '10', 'style': 'text-align:center;padding:26px;color:var(--fm-text-muted)' },
-				'未检索到匹配的基站。请尝试重置筛选或执行立即扫描。')
+				'Подходящие базовые станции не найдены. Попробуйте сбросить фильтры или выполнить сканирование.')
 		]));
 		return;
 	}
@@ -1355,19 +1355,19 @@ function refreshTable(state, host) {
 				'class': 'fm350-btn-ghost',
 				'style': 'padding:3px 10px!important;font-size:12px!important;',
 				'click': function() { quickLockPci(state, host, c); }
-			}, '锁定本小区');
+			}, 'Заблокировать');
 		} else if (c.serving) {
-			action = E('span', { 'class': 'fm350-badge lock' }, '当前主驻留');
+			action = E('span', { 'class': 'fm350-badge lock' }, 'Текущая');
 		}
 
 		tbody.appendChild(E('tr', { 'class': cls.join(' ') }, [
 			E('td', {}, [
-				c.serving ? E('span', { 'class': 'fm350-badge ok' }, '服务小区') : E('span', { 'class': 'fm350-badge muted' }, '邻近候选'),
+				c.serving ? E('span', { 'class': 'fm350-badge ok' }, 'Обслуживающая') : E('span', { 'class': 'fm350-badge muted' }, 'Соседняя'),
 				/* layoutOk=false 表示该行字段数与手册布局不符，数据不可信，显式标注 */
-				c.layoutOk === false ? E('span', { 'class': 'fm350-badge warn' }, '布局异常') : ''
+				c.layoutOk === false ? E('span', { 'class': 'fm350-badge warn' }, 'Неверный формат') : ''
 			]),
 			E('td', {}, E('span', { 'class': c.rat === 9 ? 'fm350-badge nr' : 'fm350-badge ok' }, c.ratName)),
-			E('td', {}, c.band ? (c.band + (c.bandGuessed ? ' (推算)' : '')) : '—'),
+			E('td', {}, c.band ? (c.band + (c.bandGuessed ? ' (расчёт)' : '')) : '—'),
 			E('td', { 'style': 'font-family:monospace;font-weight:600;' }, c.arfcn || '—'),
 			E('td', { 'style': 'font-family:monospace;font-weight:600;' }, c.pci || '—'),
 			E('td', { 'style': 'font-family:monospace;font-size:12px;' }, (c.cellId && c.cellId.indexOf('FFFF') < 0) ? c.cellId : '—'),
@@ -1406,7 +1406,7 @@ function doScan(state, host) {
 	}).catch(function(e) {
 		state.scanning = false;
 		renderAll(host, state);
-		ui.addNotification(null, E('p', '射频扫描失败：' + (e && e.message ? e.message : '未知错误')), 'danger');
+		ui.addNotification(null, E('p', 'Ошибка сканирования: ' + (e && e.message ? e.message : 'неизвестная ошибка')), 'danger');
 	});
 }
 
@@ -1453,7 +1453,7 @@ function buildBandLock(state, host) {
 	});
 
 	function chipRow(list, dotColor) {
-		if (!list.length) return E('div', { 'class': 'fm350-net2-sub' }, '模组未上报此类可用频段。');
+		if (!list.length) return E('div', { 'class': 'fm350-net2-sub' }, 'Модем не сообщил о поддерживаемых диапазонах этого типа.');
 		return E('div', { 'class': 'fm350-chips-flex' }, list.map(function(b) {
 			var on = !!state.selectedBands[b];
 			return E('span', {
@@ -1477,13 +1477,13 @@ function buildBandLock(state, host) {
 		'click': function() {
 			var codes = Object.keys(state.selectedBands).map(Number);
 			if (!codes.length) {
-				ui.addNotification(null, E('p', '请至少勾选一个目标频段'), 'warning');
+				ui.addNotification(null, E('p', 'Выберите хотя бы один целевой диапазон'), 'warning');
 				return;
 			}
 			var args = '20,6,3,' + codes.join(',');
-			applyLockBand(state, host, args, '即将下发频段锁定：限定为所勾选的 ' + codes.length + ' 个工作频段');
+			applyLockBand(state, host, args, 'Будет применена блокировка диапазонов: только выбранные (шт.: ' + codes.length + ')');
 		}
-	}, '应用勾选的频段');
+	}, 'Применить выбранные диапазоны');
 
 	var presetRow = E('div', { 'class': 'fm350-chips-flex' },
 		BAND_PRESETS.map(function(p) {
@@ -1492,9 +1492,9 @@ function buildBandLock(state, host) {
 				'title': p.hint,
 				'click': function() {
 					if (p.id === 'auto') {
-						applyLockBand(state, host, p.args, '即将恢复为默认（模组全频自适应）');
+						applyLockBand(state, host, p.args, 'Будут восстановлены настройки по умолчанию (автовыбор диапазонов модемом)');
 					} else {
-						applyLockBand(state, host, p.args, '即将应用「' + p.label + '」预设配置');
+						applyLockBand(state, host, p.args, 'Будет применён пресет «' + p.label + '»');
 					}
 				}
 			}, '⚡ ' + p.label);
@@ -1503,25 +1503,25 @@ function buildBandLock(state, host) {
 
 	return E('div', { 'class': 'fm350-glass-card' }, [
 		E('div', { 'class': 'fm350-card-header' }, [
-			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.band(), '工作频段限定与锁定 (Band Lock)']),
-			E('span', { 'class': 'fm350-badge lock' }, '当前：' + gtactSummary(state.gtact))
+			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.band(), 'Ограничение и блокировка диапазонов (Band Lock)']),
+			E('span', { 'class': 'fm350-badge lock' }, 'Текущее: ' + gtactSummary(state.gtact))
 		]),
 		E('p', { 'class': 'fm350-net2-sub' },
-			'强行约束射频只在指定载波频段驻留。用于避开拥堵基站或锁定专属大带宽频段。'),
+			'Радиочасть жёстко ограничивается указанными диапазонами несущих. Используется, чтобы уйти от перегруженных базовых станций или закрепить отдельный диапазон с большой шириной канала.'),
 		E('div', { 'style': 'margin-bottom:14px;' }, [
-			E('div', { 'style': 'font-size:12px;font-weight:600;margin-bottom:8px;color:var(--fm-text-muted)' }, '常用一键预设:'),
+			E('div', { 'style': 'font-size:12px;font-weight:600;margin-bottom:8px;color:var(--fm-text-muted)' }, 'Быстрые пресеты:'),
 			presetRow
 		]),
 		E('div', { 'class': 'fm350-band-group' }, [
-			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#7c3aed' }), '5G NR 频段矩阵' ]),
+			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#7c3aed' }), 'Матрица диапазонов 5G NR' ]),
 			chipRow(groups.nr, '#7c3aed')
 		]),
 		E('div', { 'class': 'fm350-band-group' }, [
-			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#d97706' }), '3G UMTS 频段矩阵' ]),
+			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#d97706' }), 'Матрица диапазонов 3G UMTS' ]),
 			chipRow(groups.umts, '#d97706')
 		]),
 		E('div', { 'class': 'fm350-band-group' }, [
-			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#2563eb' }), '4G LTE 频段矩阵' ]),
+			E('div', { 'class': 'fm350-band-title' }, [ E('i', { 'class': 'fm350-band-dot', 'style': 'background:#2563eb' }), 'Матрица диапазонов 4G LTE' ]),
 			chipRow(groups.lte, '#2563eb')
 		]),
 		E('div', { 'class': 'fm350-action-row' }, [
@@ -1529,8 +1529,8 @@ function buildBandLock(state, host) {
 			E('button', {
 				'class': 'fm350-btn-ghost',
 				'click': function() { state.selectedBands = {}; renderAll(host, state); }
-			}, '重置选择'),
-			E('span', { 'class': 'fm350-ctrl-status' }, '已选中 ' + selCount + ' 个频段')
+			}, 'Сбросить выбор'),
+			E('span', { 'class': 'fm350-ctrl-status' }, 'Выбрано диапазонов: ' + selCount)
 		])
 	]);
 }
@@ -1546,11 +1546,11 @@ function buildCellLock(state, host) {
 
 	var pciInput = E('input', {
 		'type': 'text', 'class': 'fm350-glass-input', 'inputmode': 'numeric',
-		'placeholder': 'PCI (如 128)'
+		'placeholder': 'PCI (например, 128)'
 	});
 	var arfcnInput = E('input', {
 		'type': 'text', 'class': 'fm350-glass-input', 'inputmode': 'numeric',
-		'placeholder': '频点 (如 504990)'
+		'placeholder': 'Частота (например, 504990)'
 	});
 	pciInput.value = state.cellForm.pci;
 	arfcnInput.value = state.cellForm.arfcn;
@@ -1560,24 +1560,24 @@ function buildCellLock(state, host) {
 	var unlockBtn = E('button', {
 		'class': 'fm350-btn-ghost',
 		'click': function() {
-			applyLockCell(state, host, '0', '即将解除物理小区锁定，恢复基站漫游自治');
+			applyLockCell(state, host, '0', 'Блокировка физической соты будет снята; модем снова сам выбирает базовую станцию');
 		}
-	}, '解除小区锁定');
+	}, 'Снять блокировку соты');
 
 	return E('div', { 'class': 'fm350-glass-card' }, [
 		E('div', { 'class': 'fm350-card-header' }, [
-			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.target(), '物理小区锁定 (Cell Lock / PCI)']),
-			state.emm.locked ? E('span', { 'class': 'fm350-badge lock' }, '🔒 当前已物理锁定') : E('span', { 'class': 'fm350-badge muted' }, '🔓 当前未锁小区')
+			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.target(), 'Блокировка физической соты (Cell Lock / PCI)']),
+			state.emm.locked ? E('span', { 'class': 'fm350-badge lock' }, '🔒 Физическая сота заблокирована') : E('span', { 'class': 'fm350-badge muted' }, '🔓 Сота не заблокирована')
 		]),
 		E('p', { 'class': 'fm350-net2-sub' },
-			'将模组收发机完全固化于单颗物理小区 (频点 + PCI)。彻底杜绝在多个发射塔之间来回漂移。'),
+			'Приёмопередатчик модема жёстко закрепляется на одной физической соте (частота + PCI). Полностью исключает «блуждание» между несколькими вышками.'),
 		E('div', { 'class': 'fm350-cell-form' }, [
 			E('label', { 'class': 'fm350-field' }, [
-				E('span', { 'class': 'fm350-field-label' }, '物理小区标识 PCI'),
+				E('span', { 'class': 'fm350-field-label' }, 'Идентификатор физической соты PCI'),
 				pciInput
 			]),
 			E('label', { 'class': 'fm350-field' }, [
-				E('span', { 'class': 'fm350-field-label' }, '下行频点 ARFCN'),
+				E('span', { 'class': 'fm350-field-label' }, 'Частота ARFCN (вниз)'),
 				arfcnInput
 			]),
 			E('button', {
@@ -1588,30 +1588,30 @@ function buildCellLock(state, host) {
 					var err = validateCell(pci, arfcn, state);
 					if (err) { ui.addNotification(null, E('p', err), 'warning'); return; }
 					var args = '1,11,0,' + arfcn + ',' + pci + ',3';
-					applyLockCell(state, host, args, '即将下发指令：锁定频点 ' + arfcn + '、PCI ' + pci);
+					applyLockCell(state, host, args, 'Будет отправлена команда: заблокировать частоту ' + arfcn + ', PCI ' + pci);
 				}
-			}, '锁定此参数'),
+			}, 'Заблокировать'),
 			unlockBtn
 		])
 	]);
 }
 
 function validateCell(pci, arfcn, state) {
-	if (!pci) return '请填写物理小区 PCI';
-	if (!arfcn) return '请填写下行频点';
-	if (!/^\d+$/.test(pci)) return 'PCI 必须为纯数字';
-	if (!/^\d+$/.test(arfcn)) return '频点必须为纯数字';
+	if (!pci) return 'Укажите PCI физической соты';
+	if (!arfcn) return 'Укажите частоту (вниз)';
+	if (!/^\d+$/.test(pci)) return 'PCI должен содержать только цифры';
+	if (!/^\d+$/.test(arfcn)) return 'Частота должна содержать только цифры';
 	var pNum = parseInt(pci, 10);
-	if (pNum < 0 || pNum > 1007) return 'PCI 越界 (取值范围 0 ~ 1007)';
+	if (pNum < 0 || pNum > 1007) return 'PCI вне допустимого диапазона (0–1007)';
 	var aNum = parseInt(arfcn, 10);
-	if (aNum <= 0) return '频点必须为正整数';
+	if (aNum <= 0) return 'Частота должна быть положительным целым числом';
 
 	var all = (state.cells.neighbors || []).concat(state.cells.serving ? [state.cells.serving] : []);
 	var hit = all.filter(function(c) {
 		return String(c.pci) === String(pNum) && String(c.arfcn) === String(aNum);
 	});
 	if (!hit.length) {
-		return '注意：扫描列表中未发现此 PCI 与频点的小区，盲锁可能导致脱网，请确认无误后重试。';
+		return 'Внимание: в результатах сканирования нет соты с таким PCI и частотой; блокировка вслепую может привести к потере сети. Убедитесь, что данные верны, и повторите попытку.';
 	}
 	return null;
 }
@@ -1626,9 +1626,9 @@ function validateCell(pci, arfcn, state) {
  * 这两个位置参数决定了多模并存时的**驻留优先顺序**（手册 RAT Combination
  * Table），旧版完全不展示，用户看到「三模全开」却不知道其实 NR 优先。 */
 function gtactSummary(g) {
-	var label = (g && g.modeLabel) || '未知';
+	var label = (g && g.modeLabel) || 'Неизвестно';
 	if (!g || !g.prefNames || !g.prefNames.length) return label;
-	return label + '·' + g.prefNames.join(' > ');
+	return label + ' · приоритет: ' + g.prefNames.join(' > ');
 }
 
 function buildRat(state, host) {
@@ -1641,7 +1641,7 @@ function buildRat(state, host) {
 			'title': info.desc,
 			'click': function() {
 				if (isCur) return;
-				applyRat(state, host, k, '即将切换网络制式为「' + info.label + '」');
+				applyRat(state, host, k, 'Режим сети будет переключён на «' + info.label + '»');
 			}
 		}, [
 			E('i', { 'class': 'fm350-dot', 'style': 'background:' + (isCur ? '#fff' : '#059669') }),
@@ -1651,13 +1651,13 @@ function buildRat(state, host) {
 
 	return E('div', { 'class': 'fm350-glass-card' }, [
 		E('div', { 'class': 'fm350-card-header' }, [
-			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.gear(), '蜂窝制式首选项 (RAT Mode)']),
+			E('h3', { 'class': 'fm350-net2-title' }, [DYNAMIC_ICONS.gear(), 'Предпочтительный режим сети (RAT Mode)']),
 			E('span', { 'class': 'fm350-badge ok' }, gtactSummary(state.gtact))
 		]),
 		E('p', { 'class': 'fm350-net2-sub' },
-			'指定模组与基站交互的协议世代。设定将写入模组 NVRAM 实时生效。'
-			+ '注：手册 Note 6 说明设置「自动（10）」后查询会回显为 20，'
-			+ '因此两者在回读时无法区分，当前状态以模组回显为准。'),
+			'Определяет поколение протокола взаимодействия модема с базовой станцией. Настройка записывается в NVRAM модема и действует сразу. '
+			+ 'Примечание: согласно примечанию 6 руководства, после установки «Авто (10)» при запросе возвращается 20,'
+			+ ' поэтому при обратном чтении их нельзя различить; текущее состояние определяется тем, что возвращает модем.'),
 		E('div', { 'class': 'fm350-chips-flex' }, modeBtns)
 	]);
 }
@@ -1667,11 +1667,11 @@ function buildRat(state, host) {
  * ================================================================ */
 
 function applyOp(state, host, dangerText, runFn, okMsg) {
-	return confirmDanger('网络重置安全确认',
-		dangerText + '。执行过程中模组将重启射频协议栈，蜂窝连接会短暂中断 15~40 秒并自动重连，确认继续？',
-		'立即执行').then(function(yes) {
+	return confirmDanger('Подтверждение изменения сети',
+		dangerText + '. В процессе модем перезапустит стек протоколов радиоинтерфейса, сотовое соединение кратко прервётся на 15–40 секунд и восстановится автоматически. Продолжить?',
+		'Выполнить').then(function(yes) {
 		if (!yes) return null;
-		ui.addNotification(null, E('p', '指令已发送至底层 AT 通道，正在重协商射频…'), 'info');
+		ui.addNotification(null, E('p', 'Команда отправлена в низкоуровневый AT-канал, идёт перенастройка радиочасти…'), 'info');
 		return runFn().then(function(res) {
 			api.notify(res, okMsg);
 			return doScan(state, host);
@@ -1682,23 +1682,23 @@ function applyOp(state, host, dangerText, runFn, okMsg) {
 function applyLockBand(state, host, args, desc) {
 	return applyOp(state, host, desc, function() {
 		return api.lockBand(args);
-	}, '频段锁定规则已成功下发');
+	}, 'Правила блокировки диапазонов успешно применены');
 }
 
 function applyLockCell(state, host, args, desc) {
 	return applyOp(state, host, desc, function() {
 		return api.lockCell(args);
-	}, '物理小区锁定指令已下发');
+	}, 'Команда блокировки физической соты отправлена');
 }
 
 function applyRat(state, host, mode, desc) {
 	return applyOp(state, host, desc, function() {
 		return api.lockBand(String(mode));
-	}, '网络制式已下发');
+	}, 'Режим сети применён');
 }
 
 function quickLockPci(state, host, cell) {
-	var desc = '即将锁定至基站频点 ' + cell.arfcn + '、PCI ' + cell.pci + ' (当前强度 ' + fmtNum(cell.rsrp, 0, 'dBm') + ')';
+	var desc = 'Будет выполнена блокировка на частоту базовой станции ' + cell.arfcn + ', PCI ' + cell.pci + ' (текущий уровень ' + fmtNum(cell.rsrp, 0, 'dBm') + ')';
 	var args = '1,11,0,' + cell.arfcn + ',' + cell.pci + ',3';
 	return applyLockCell(state, host, args, desc);
 }

@@ -173,13 +173,19 @@ const OPEN_RETRY_COOLDOWN: Duration = Duration::from_secs(5);
 fn friendly_open_err(path: &str, e: &str) -> String {
     let low = e.to_lowercase();
     if low.contains("exclusive") || low.contains("busy") || low.contains("resource") {
-        format!("打开 {} 失败：端口已被其他程序独占（{}）", path, e)
+        format!(
+            "Не удалось открыть {}: порт уже монопольно занят другой программой ({})",
+            path, e
+        )
     } else if low.contains("permission") || low.contains("denied") {
-        format!("打开 {} 失败：权限不足（{}）", path, e)
+        format!("Не удалось открыть {}: недостаточно прав ({})", path, e)
     } else if low.contains("no such") || low.contains("not found") || low.contains("enoent") {
-        format!("打开 {} 失败：设备不存在（{}）", path, e)
+        format!(
+            "Не удалось открыть {}: устройство не существует ({})",
+            path, e
+        )
     } else {
-        format!("打开 {} 失败: {}", path, e)
+        format!("Не удалось открыть {}: {}", path, e)
     }
 }
 
@@ -284,7 +290,7 @@ impl AtPort {
         let _ = self.drain();
         self.port
             .write_all(line.as_bytes())
-            .map_err(|e| format!("写入失败: {}", e))?;
+            .map_err(|e| format!("Ошибка записи: {}", e))?;
         // 不 flush（tcdrain）：见 handshake() 内注释 —— wedge 端点上无界阻塞
 
         let deadline = Instant::now() + self.timeout;
@@ -339,7 +345,7 @@ impl AtPort {
         let _ = self.drain();
         self.port
             .write_all(line.as_bytes())
-            .map_err(|e| format!("写入失败: {}", e))?;
+            .map_err(|e| format!("Ошибка записи: {}", e))?;
         // 不 flush（tcdrain）：见 handshake() 内注释
 
         let deadline = Instant::now() + timeout;
@@ -373,7 +379,7 @@ impl AtPort {
                     if finished(&raw) {
                         self.silent_streak = 0;
                         return Err(format!(
-                            "{} 未给出 '{}' 提示符：{}",
+                            "{} не вернул приглашение '{}': {}",
                             cmd,
                             prompt,
                             normalize(&raw, cmd)
@@ -388,7 +394,7 @@ impl AtPort {
         } else {
             self.silent_streak = 0;
         }
-        Err(format!("等待 '{}' 提示符超时", prompt))
+        Err(format!("Истёк тайм-аут ожидания приглашения '{}'", prompt))
     }
 
     /// 等待一条结果码（`OK` / `ERROR` / `+CME ERROR` / `+CMS ERROR` 等）。
@@ -420,7 +426,7 @@ impl AtPort {
                 Err(_) => std::thread::sleep(Duration::from_millis(10)),
             }
         }
-        Err("等待模组结果码超时".to_string())
+        Err("Истёк тайм-аут ожидания кода результата от модема".to_string())
     }
 
     /// 命令限速：保证与上一条命令的发出时刻至少相隔 [`MIN_CMD_GAP`]。
@@ -448,7 +454,7 @@ impl AtPort {
     pub fn write_raw(&mut self, data: &[u8]) -> AtResult<()> {
         self.port
             .write_all(data)
-            .map_err(|e| format!("写入失败: {}", e))
+            .map_err(|e| format!("Ошибка записи: {}", e))
     }
 }
 
@@ -570,10 +576,11 @@ mod tests {
             "/dev/ttyUSB1",
             "Unable to acquire exclusive lock on serial port",
         );
-        assert!(s.contains("已被其他程序独占"));
+        assert!(s.contains("монопольно занят"));
         assert!(s.contains("/dev/ttyUSB1"));
-        assert!(friendly_open_err("/dev/ttyX", "Permission denied").contains("权限不足"));
-        assert!(friendly_open_err("/dev/ttyX", "No such file or directory").contains("设备不存在"));
+        assert!(friendly_open_err("/dev/ttyX", "Permission denied").contains("недостаточно прав"));
+        assert!(friendly_open_err("/dev/ttyX", "No such file or directory")
+            .contains("устройство не существует"));
         assert!(friendly_open_err("/dev/ttyX", "weird failure").contains("weird failure"));
     }
 

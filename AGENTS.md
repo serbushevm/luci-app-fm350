@@ -8,6 +8,7 @@
 - **许可证**：`GPL-3.0-only`（与根目录 `LICENSE`、`Makefile` 的 `PKG_LICENSE`、`rust/Cargo.toml` 一致），不得改写为其他表达式。
 - **作者与署名**：`LianXia233` 是项目维护者（`Makefile` 的 `PKG_MAINTAINER`）。UI 重写、样式调整和代码迁移必须保留作者标识、版权声明与仓库元数据，除非维护者明确要求，不得删除或弱化。
 - **产品形态**：适用于 Fibocom FM350-GL 5G 模组的 LuCI JS 前端 + Rust 静态二进制后端 `fm350d`（同时提供 CLI）。无 Lua/Python 后端；前端直连 LuCI/ubus。
+- **界面语言（本分支自 r36 起为俄语）**：界面与用户可见消息由简体中文整体翻译为**俄语**，不使用 `.lmo`。范围：前端全部 JS、`menu.d` 标题、ACL 描述、`Makefile` 包元数据、init 脚本提示、`fm350.uc` 错误，以及 Rust 后端的用户可见消息（API/RPC 错误、配置校验、JSON 文本字段、CLI 帮助与输出）。源码注释、日志（`infof!` / `warnf!`）、测试内部消息、`README.md` 与本文件仍为中文。新增用户可见文案一律用俄语，并遵守 §3「文案即契约」；俄语比中文长，改标签后按 §4 的手机视口实测溢出。
 - **主要目录**：
   - `htdocs/luci-static/resources/view/fm350/`：6 个页面 `status.js`、`dial.js`、`network.js`、`sms.js`、`at.js`、`settings.js`。
   - `htdocs/luci-static/resources/fm350/`：公共模块 `api.js`（RPC 封装、样式注入、小提示增强）、`compat.js`（LuCI 兼容垫片、移动端视口、缓存版本）、`rpc.js`（短信 AtWs 适配）、`parse.js`、`theme.js`、`ui.js`、`mt5700.js`、`tabmenu.js`；样式 `mt5700.css`、`global.css`、`at.css`、`css/{fm350,dialog,mobile,sms,vantage-compat}.css`；以及 `bg/*.webp`、头像、`mascot.png` 等静态资源。
@@ -33,6 +34,7 @@ node scripts/test_network.js                          # 当前 85 项通过
 - 改动前端 JS 后，用 Node `vm.compileFunction` 编译检查 `htdocs/**/*.js`（LuCI 视图允许顶层 `return`，不能用 `node --check` 判脚本语法）。
 - 改动 `root/usr/share/rpcd/ucode/fm350.uc` 后执行 `ucode -s root/usr/share/rpcd/ucode/fm350.uc`（设备 ucode 不一定支持 `-c`）。
 - `rust/Cargo.toml` 已对 `serialport` 关闭默认 feature（不使用 libudev 端口枚举，端口由 `at::port` 扫描 sysfs）；CI 仍保留 `pkg-config libudev-dev` 安装步骤作为兼容保险，本地缺它通常不影响测试。
+- 本地工具链需较新的 stable：`Cargo.lock` 锁定的 `tokio 1.54` 要求 rustc ≥ 1.85，旧工具链（如 1.79）在 `--locked` 下会直接报错。用 `rustup toolchain install <版本>` 另装一个工具链、以 `cargo +<版本>` 运行即可，不必改动默认工具链。macOS 上 `modem::info::tests::firmware_cache_is_shared_by_info_and_status_and_reset_on_reconnect` 在未改动源码时也稳定失败（测试用 pty，原因未深查，疑为平台差异）；判断回归时以上述 335 的 Linux CI 基线为准。
 - Rust 发布档交叉编译走 `rust-lld` 静态链接 `aarch64-unknown-linux-musl`；`scripts/build-release.sh` 只在 CI/Linux 上运行，需要两个 ImmortalWrt SDK：`snapshots/targets/mediatek/filogic`（apk）与 `24.10.3/targets/mediatek/filogic`（ipk）。
 - `rust/target/`、`dist-release/` 不入库。
 
@@ -62,9 +64,13 @@ node scripts/test_network.js                          # 当前 85 项通过
 - **任务生命周期与关闭**：`daemon::run` 通过 `watch` 关闭信号响应 SIGTERM/SIGINT；新增 `tokio::spawn` 必须明确谁取消、退出时谁等待收尾、失败如何记录。保持该关闭流程，不能把阻塞调用塞回启动路径或删除收尾逻辑。
 - **无模组快速路径**：`at::modem_presence` 识别 `Present` / `PortMismatch` / `Absent`；无模组时写 `/tmp/fm350-modem-absent`，跳过拨号、路由守卫、自愈巡检与 SSH 转发轮询，只保留热插拔唤醒；`fm350.uc` 命中该标记时对依赖 AT 的请求毫秒级失败。不要在无模组时恢复 AT 轮询或反复扫描网卡。
 - **状态缓存**：`state_cache.rs` 对 `status/info/signal/pdp/cell/lock/rat/imei/net` 提供 TTL、single-flight 和活跃键后台预热；写请求前后与热插拔必须 `invalidate_all`，并用 `epoch` 阻止在途旧结果回填；`/api/ports`、`/api/events`、`/api/ping` 不缓存。新增读缓存需明确 TTL、活跃窗口、失效路径。
-- **AT 端口探测**：配置值优先使用 sysfs 稳定路径（如 `usb-usb2-2-1:1.6`），`at::port` 扫描 `/sys/class/tty` + `/dev` 生成候选并按 current → `at_ok == Some(true)` → likely FM350 → 名称排序；`probe=1` 时并行探测，只对 likely FM350 的**非当前口**发 `\rAT\r` 判断 `at_ok`，当前 daemon 独占持有的口标记“当前配置端口（占用中）”而不探测；`probe=1` 结果由 ucode 以 `ports.p` 键做 6s 读缓存（`probe=0` 走 `ports.np`）。前端标签语义为 `★ ttyUSB3 · 接口 1.6 · 当前使用` / `ttyUSB0 · 接口 1.2 · 未应答 AT`。
+- **AT 端口探测**：配置值优先使用 sysfs 稳定路径（如 `usb-usb2-2-1:1.6`），`at::port` 扫描 `/sys/class/tty` + `/dev` 生成候选并按 current → `at_ok == Some(true)` → likely FM350 → 名称排序；`probe=1` 时并行探测，只对 likely FM350 的**非当前口**发 `\rAT\r` 判断 `at_ok`，当前 daemon 独占持有的口标记“Настроенный порт (удерживается fm350d монопольно)”而不探测；`probe=1` 结果由 ucode 以 `ports.p` 键做 6s 读缓存（`probe=0` 走 `ports.np`）。前端标签语义为 `★ ttyUSB3 · Интерфейс 1.6 · Используется · Отвечает на AT` / `ttyUSB0 · Интерфейс 1.2 · Не отвечает на AT`。
 - **rpcd ucode 边界**：`fm350.uc` 是薄代理：按 `api_port` 读 `/proc/net/tcp` 预检监听，`timeout + nc` 连接 `127.0.0.1:<port>` 发送一行 JSON、读回一行 JSON；不依赖 ucode `json` 模块（响应原样放入 `raw`，前端 `JSON.parse`）。保留：0600 临时文件、`_rid` 白名单、15s 后端熔断标记、6s 读缓存、无模组快速失败、带参方法必须声明 `args`（字符串类型，`items/all` 等例外按现有约定）。不要盲目改成阻塞更久的同步调用。
 - **进程与配置**：`/etc/init.d/fm350d` 用 procd 拉起 `fm350d daemon`；`stop_service` **不得**执行 `hangup`（否则会持久化删除 `network.fm350/fm350v6`），显式断链只走 `fm350d hangup`/LuCI/API；卸载清理由 Makefile `prerm` 负责。UCI 默认值集中在 `config.rs` 的 `impl Default`，`root/etc/config/fm350` 与之保持语义一致。
+- **文案即契约（俄语文案）**：下列逻辑按消息文本的子串做判断，改动相关文案必须两侧同步，改完跑 `cargo test` 与 `node scripts/test_network.js`：
+  - `daemon/dial.rs::is_no_service_error`（转小写后比较）：`нет регистрации в сети` / `нет attach eps` / `attach eps не завершён` / `sim не готова`，产生方在 `modem/pdp.rs`；
+  - `api/route.rs` 的 SMS 发送「结果不明」分类（转小写后比较 `тайм-аут` / `не отвечает`）：凡原文含「超时」/「无应答」的 AT 层错误（`at/mod.rs`、`at/handle.rs`、`at/queue.rs`、`rpc/mod.rs`）译文必须带对应 token，否则超时会被误判为「明确拒绝」并可能触发前端重发；
+  - 前端 `status.js` 的 `reg_state.indexOf('Зарегистрирован')`（**区分大小写**：`modem/signal.rs::reg_text` 的 “Зарегистрирован (…)” 必须命中，“Не зарегистрирован” 不得命中）与 `network.js` 的 `band_source.indexOf('Расчёт')`（对应 “Расчёт по ARFCN (модем не сообщил)”）。
 
 ### 时间、网络与安全约束
 

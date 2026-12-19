@@ -67,7 +67,7 @@ pub async fn serve_with_cache(
     let addr = bind_addr(&cfg_initial);
     let listener = TcpListener::bind(&addr)
         .await
-        .map_err(|e| format!("监听 {} 失败: {}", addr, e))?;
+        .map_err(|e| format!("Не удалось начать прослушивание {}: {}", addr, e))?;
     infof(format_args!("API 监听 {}", addr));
     let cache_run = Arc::clone(&cache);
     let at_run = Arc::clone(&at);

@@ -142,8 +142,10 @@ impl TaskManager {
     {
         // 先确认处于 Tokio 运行时上下文，再占用任务槽位：
         // 否则插入 Pending 条目后才发现没有运行时，会永久占住 inflight 名额。
-        let spawner = tokio::runtime::Handle::try_current()
-            .map_err(|_| "任务提交必须在 Tokio 运行时上下文内（API 路径）".to_string())?;
+        let spawner = tokio::runtime::Handle::try_current().map_err(|_| {
+            "Задачу можно отправить только внутри контекста среды выполнения Tokio (путь API)"
+                .to_string()
+        })?;
         let id = format!("{}-{}", kind, self.seq.fetch_add(1, Ordering::Relaxed) + 1);
         {
             let mut tasks = self.tasks.lock().unwrap_or_else(|p| p.into_inner());
@@ -158,7 +160,7 @@ impl TaskManager {
                 .count();
             if inflight >= self.cap {
                 return Err(format!(
-                    "任务槽位已满（{}/{} 在执行），请等待现有任务完成后再提交",
+                    "Все слоты задач заняты (выполняется {}/{}); дождитесь завершения текущих задач",
                     inflight, self.cap
                 ));
             }
@@ -210,7 +212,7 @@ impl TaskManager {
                 Ok(r) => {
                     let r = match r {
                         Ok(v) => v,
-                        Err(e) => Err(format!("阻塞任务异常: {}", e)),
+                        Err(e) => Err(format!("Сбой блокирующей задачи: {}", e)),
                     };
                     let mut info = handle.info.write().unwrap_or_else(|p| p.into_inner());
                     // 已被 Timeout/Cancelled 表态的不再覆盖（状态机守卫）。
@@ -236,7 +238,7 @@ impl TaskManager {
                     // 覆盖 Timeout 状态（mark_timeout 已置态，上面的守卫挡回）。
                     let r = match work.await {
                         Ok(v) => v,
-                        Err(e) => Err(format!("阻塞任务异常: {}", e)),
+                        Err(e) => Err(format!("Сбой блокирующей задачи: {}", e)),
                     };
                     let mut info = handle.info.write().unwrap_or_else(|p| p.into_inner());
                     if matches!(info.state, TaskState::Running | TaskState::Pending) {
@@ -286,7 +288,7 @@ impl TaskManager {
         let tasks = self.tasks.lock().unwrap_or_else(|p| p.into_inner());
         let h = tasks
             .get(id)
-            .ok_or_else(|| format!("任务不存在: {}", id))?
+            .ok_or_else(|| format!("Задача не существует: {}", id))?
             .clone();
         drop(tasks);
         h.token.cancel();
@@ -328,7 +330,7 @@ impl TaskManager {
             if matches!(info.state, TaskState::Running | TaskState::Pending) {
                 info.state = TaskState::Timeout;
                 info.finished_at = Some(now_ms());
-                info.error = Some("任务超时（请求侧已放弃等待，底层操作自行收尾中）".into());
+                info.error = Some("Истёк тайм-аут задачи (запросивший уже не ждёт, низкоуровневая операция завершается сама)".into());
                 info.abandoned = true;
             }
         }
@@ -442,7 +444,7 @@ mod tests {
                 tokio::time::sleep(Duration::from_millis(10)).await;
             }
             let err = tm.spawn("over", |_| Ok(String::new())).unwrap_err();
-            assert!(err.contains("任务槽位已满"), "{}", err);
+            assert!(err.contains("слоты задач заняты"), "{}", err);
             // 清场
             for id in &ids {
                 tm.cancel(id).ok();

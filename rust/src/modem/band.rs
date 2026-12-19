@@ -209,11 +209,11 @@ pub fn bandwidth_text(rat: &str, code: &str) -> Option<String> {
 /// `operator` 字段。未收录的编码返回空串，界面照旧显示数字码。
 pub fn operator_name(code: &str) -> &'static str {
     match code {
-        "46000" | "46002" | "46004" | "46007" | "46008" => "中国移动",
-        "46001" | "46006" | "46009" => "中国联通",
-        "46003" | "46005" | "46011" | "46012" => "中国电信",
-        "46015" => "中国广电",
-        "46020" => "中国铁通",
+        "46000" | "46002" | "46004" | "46007" | "46008" => "China Mobile",
+        "46001" | "46006" | "46009" => "China Unicom",
+        "46003" | "46005" | "46011" | "46012" => "China Telecom",
+        "46015" => "China Broadnet",
+        "46020" => "China Tietong",
         _ => "",
     }
 }
@@ -335,11 +335,11 @@ mod tests {
 
     #[test]
     fn operator_lookup_covers_three_carriers() {
-        assert_eq!(operator_name("46000"), "中国移动");
-        assert_eq!(operator_name("46002"), "中国移动");
-        assert_eq!(operator_name("46001"), "中国联通");
-        assert_eq!(operator_name("46003"), "中国电信");
-        assert_eq!(operator_name("46015"), "中国广电");
+        assert_eq!(operator_name("46000"), "China Mobile");
+        assert_eq!(operator_name("46002"), "China Mobile");
+        assert_eq!(operator_name("46001"), "China Unicom");
+        assert_eq!(operator_name("46003"), "China Telecom");
+        assert_eq!(operator_name("46015"), "China Broadnet");
         assert_eq!(operator_name("31026"), "");
         assert_eq!(operator_name(""), "");
     }
