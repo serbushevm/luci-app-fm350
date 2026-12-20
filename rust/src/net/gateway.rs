@@ -542,7 +542,7 @@ mod tests {
 
     #[test]
     fn dns_value_is_single_quoted_as_one_argument() {
-        let dns = vec!["223.5.5.5".to_string(), "119.29.29.29".to_string()];
-        assert_eq!(dns_value(&dns), "'223.5.5.5 119.29.29.29'");
+        let dns = vec!["77.88.8.8".to_string(), "77.88.8.1".to_string()];
+        assert_eq!(dns_value(&dns), "'77.88.8.8 77.88.8.1'");
     }
 }

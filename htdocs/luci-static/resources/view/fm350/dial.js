@@ -508,15 +508,19 @@ return view.extend({
 
 		o = s.option(form.Value, 'apn', _('Точка доступа (APN)'));
 		o.rmempty = false;
-		o.default = 'cmiot5g';
+		/* 默认值必须与后端 config.rs 的 Config::default() 及 /etc/config/fm350 一致 */
+		o.default = 'internet';
 
-		// 注入便捷的运营商快捷选填小药丸组件
+		/* 快捷项只改 APN，不覆盖认证配置。Билайн 的手机和 USB 调制解调器
+		 * 套餐使用不同 APN，最终以 SIM 套餐为准。 */
 		var apnPresets = [
-			{ label: 'China Mobile 5G', val: 'cmiot5g' },
-			{ label: 'China Mobile (общий)', val: 'cmnet' },
-			{ label: 'China Telecom 5G/4G', val: 'ctnet' },
-			{ label: 'China Unicom 5G/4G', val: '3gnet' },
-			{ label: 'China Broadnet 5G', val: 'cbnet' }
+			{ label: 'МТС', val: 'internet.mts.ru' },
+			{ label: 'МегаФон', val: 'internet' },
+			{ label: 'Билайн', val: 'internet.beeline.ru' },
+			{ label: 'Билайн (USB-модем)', val: 'home.beeline.ru' },
+			{ label: 'T2 / Tele2', val: 'internet' },
+			{ label: 'Yota', val: 'internet.yota' },
+			{ label: 'Ростелеком', val: 'internet' }
 		];
 		var pillsNodes = apnPresets.map(function(item) {
 			return E('span', {
@@ -566,7 +570,7 @@ return view.extend({
 		o.default = 'none';
 
 		o = s.option(form.Value, 'username', _('Имя пользователя для аутентификации'),
-			_('У большинства китайских операторов можно оставить пустым'));
+			_('У большинства российских операторов можно оставить пустым'));
 		o.depends('auth', 'pap');
 		o.depends('auth', 'chap');
 		o.depends('auth', 'both');
@@ -711,7 +715,8 @@ return view.extend({
 					descBox = E('div', { 'class': 'cbi-value-description' });
 					apnField.appendChild(descBox);
 				}
-				descBox.appendChild(E('div', {}, _('Быстрый выбор оператора:')));
+				descBox.appendChild(E('div', {}, _('По умолчанию используется internet. Выберите APN для своего тарифа '
+					+ 'или введите его вручную. Параметры авторизации уточните у оператора.')));
 				descBox.appendChild(pillBar);
 			}
 			else {

@@ -150,17 +150,20 @@ mod tests {
         Config::default()
     }
 
-    /// 默认值必须就是需求里约定的四条。
+    /// 默认值必须就是约定的四条（Yandex DNS，面向俄罗斯运营商）。
     #[test]
     fn defaults_match_the_required_public_dns() {
         let c = cfg();
         assert_eq!(
             forced_v4(&c),
-            vec!["119.29.29.29".to_string(), "223.5.5.5".to_string()]
+            vec!["77.88.8.8".to_string(), "77.88.8.1".to_string()]
         );
         assert_eq!(
             forced_v6(&c),
-            vec!["2402:4e00::".to_string(), "2400:3200::1".to_string()]
+            vec![
+                "2a02:6b8::feed:0ff".to_string(),
+                "2a02:6b8:0:1::feed:0ff".to_string()
+            ]
         );
         assert_eq!(forced_all(&c).len(), 4);
     }
@@ -219,8 +222,8 @@ mod tests {
     #[test]
     fn duplicate_servers_are_removed_order_kept() {
         let mut c = cfg();
-        c.dns4_secondary = "119.29.29.29".into();
-        assert_eq!(forced_v4(&c), vec!["119.29.29.29".to_string()]);
+        c.dns4_secondary = "77.88.8.8".into();
+        assert_eq!(forced_v4(&c), vec!["77.88.8.8".to_string()]);
     }
 
     #[test]
@@ -248,13 +251,16 @@ mod tests {
 
     #[test]
     fn lan_dns_merges_forced_first_and_dedups() {
-        let base = vec!["2001:db8::53".to_string(), "2402:4e00::".to_string()];
-        let forced = vec!["2402:4e00::".to_string(), "2400:3200::1".to_string()];
+        let base = vec!["2001:db8::53".to_string(), "2a02:6b8::feed:0ff".to_string()];
+        let forced = vec![
+            "2a02:6b8::feed:0ff".to_string(),
+            "2a02:6b8:0:1::feed:0ff".to_string(),
+        ];
         assert_eq!(
             merge_lan_dns(&base, &forced),
             vec![
-                "2402:4e00::".to_string(),
-                "2400:3200::1".to_string(),
+                "2a02:6b8::feed:0ff".to_string(),
+                "2a02:6b8:0:1::feed:0ff".to_string(),
                 "2001:db8::53".to_string()
             ]
         );

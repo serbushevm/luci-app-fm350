@@ -914,9 +914,9 @@ mod tests {
     /// 多值 DNS 必须整体加引号，否则 `sh -c` 会拆成两个参数导致 uci rc=255。
     #[test]
     fn multi_value_dns_is_quoted_as_one_argument() {
-        let dns = ["223.5.5.5".to_string(), "119.29.29.29".to_string()];
+        let dns = ["77.88.8.8".to_string(), "77.88.8.1".to_string()];
         let cmd = format!("set network.fm350.dns={}", sq(&dns.join(" ")));
-        assert_eq!(cmd, "set network.fm350.dns='223.5.5.5 119.29.29.29'");
+        assert_eq!(cmd, "set network.fm350.dns='77.88.8.8 77.88.8.1'");
     }
 
     /// 路由段命名必须与 ensure_iface / teardown_iface 完全对称，否则会留下垃圾段。

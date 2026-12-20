@@ -451,16 +451,26 @@ var Parse = (function () {
 
 	/* ================= 短信 ================= */
 
+	/* 只去掉电话号码的常用分隔符。保留 T2 等发件人名称，禁止把其中的
+	 * 数字拼成另一个收件号码。数字归一化与后端 parse_address 一致。 */
 	api.normalizePhoneNumber = function (phoneNumber) {
-		if (!phoneNumber) return '';
-		var normalized = phoneNumber.replace(/^\+/, '');
-		if (normalized.indexOf('86') === 0 && normalized.length > 2) {
-			var rest = normalized.substring(2);
-			if (/^\d+$/.test(rest)) return rest;
+		var raw = String(phoneNumber || '').trim();
+		if (!/^\+?[\d ()-]+$/.test(raw)) return raw;
+		var digits = raw.replace(/[+ ()-]/g, '');
+		if (raw.charAt(0) !== '+') {
+			if (/^8\d{10}$/.test(digits)) return '7' + digits.substring(1);
+			if (/^9\d{9}$/.test(digits)) return '7' + digits;
 		}
-		if (/^\d+$/.test(normalized)) return normalized;
-		var digits = normalized.replace(/\D/g, '');
-		return digits || normalized;
+		return digits;
+	};
+
+	/* 会话键同时用于回复和归档。只有 7 加十位数字能自动还原国际属性，
+	 * 其他国际号码必须保留加号，与后端 conversation_number 一致。 */
+	api.smsConversationNumber = function (phoneNumber) {
+		var raw = String(phoneNumber || '').trim();
+		var digits = api.normalizePhoneNumber(raw);
+		return raw.charAt(0) === '+' && /^\d+$/.test(digits) && !/^7\d{10}$/.test(digits)
+			? '+' + digits : digits;
 	};
 
 	api.isValidPhoneNumber = function (number) {
@@ -832,12 +842,14 @@ var Parse = (function () {
 	];
 	api.LTE_BANDS = [
 		{ label: 'B1 2100MHz', value: 1 }, { label: 'B3 1800MHz', value: 3 }, { label: 'B5 850MHz', value: 5 },
-		{ label: 'B8 900MHz', value: 8 }, { label: 'B34 2100MHz TDD', value: 34 }, { label: 'B38 2600MHz TDD', value: 38 },
+		{ label: 'B7 2600MHz', value: 7 }, { label: 'B8 900MHz', value: 8 }, { label: 'B20 800MHz', value: 20 },
+		{ label: 'B34 2100MHz TDD', value: 34 }, { label: 'B38 2600MHz TDD', value: 38 },
 		{ label: 'B39 1900MHz TDD', value: 39 }, { label: 'B40 2300MHz TDD', value: 40 }, { label: 'B41 2500MHz TDD', value: 41 }
 	];
 	api.NR_BANDS = [
 		{ label: 'n1 2100MHz', value: 1 }, { label: 'n3 1800MHz', value: 3 }, { label: 'n5 850MHz', value: 5 },
-		{ label: 'n8 900MHz', value: 8 }, { label: 'n28 700MHz', value: 28 }, { label: 'n41 2500MHz', value: 41 },
+		{ label: 'n7 2600MHz', value: 7 }, { label: 'n8 900MHz', value: 8 }, { label: 'n28 700MHz', value: 28 },
+		{ label: 'n41 2500MHz', value: 41 },
 		{ label: 'n77 3700MHz', value: 77 }, { label: 'n78 3500MHz', value: 78 }, { label: 'n79 4700MHz', value: 79 }
 	];
 	api.SCS_TYPES = [
@@ -864,8 +876,15 @@ var Parse = (function () {
 	 * 重叠区统一判为 n78，故把 78 排在 77 之前（旧版 network_settings 的表把
 	 * 77 排在前面，78 分支实际不可达）；653334–680000 为 n77 独有，仍判 n77。 */
 	var LTE_ARFCN_BANDS = [
-		[1, 0, 599], [3, 1200, 1949], [5, 2400, 2649], [8, 3450, 3799],
-		[34, 36200, 36349], [38, 37750, 38249], [39, 38250, 38649], [40, 38650, 39649], [41, 39650, 41589]
+		[1, 0, 599], [2, 600, 1199], [3, 1200, 1949], [4, 1950, 2399],
+		[5, 2400, 2649], [7, 2750, 3449], [8, 3450, 3799], [12, 5010, 5179],
+		[13, 5180, 5279], [14, 5280, 5379], [17, 5730, 5849], [18, 5850, 5999],
+		[19, 6000, 6149], [20, 6150, 6449], [25, 8040, 8689], [26, 8690, 9039],
+		[28, 9210, 9659], [31, 9870, 9919], [34, 36200, 36349], [38, 37750, 38249],
+		[39, 38250, 38649], [40, 38650, 39649], [41, 39650, 41589], [42, 41590, 43589],
+		[43, 43590, 45589], [44, 45590, 46589], [65, 65536, 66435], [66, 66436, 67335],
+		[67, 67336, 67535], [68, 67536, 67835], [69, 67836, 68335], [70, 68336, 68585],
+		[71, 68586, 68935]
 	];
 	var NR_ARFCN_BANDS = [
 		[1, 422000, 434000], [3, 361000, 376000], [5, 173800, 178800], [8, 185000, 192000],

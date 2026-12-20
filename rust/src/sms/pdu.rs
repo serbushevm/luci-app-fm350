@@ -84,6 +84,107 @@ pub fn ton_prefix(t: u8) -> &'static str {
     }
 }
 
+/// 解析后的收件地址。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ParsedAddress {
+    /// 是否按国际号码（E.164，TON=0x91）下发。
+    pub international: bool,
+    /// 纯数字：国际号码是「国家码 + 用户码」，不带 `+`。
+    pub digits: String,
+}
+
+/// 解析收件号码 / 短信中心号码，得到下发用的地址。
+///
+/// 与前端 `parse.js::normalizePhoneNumber` 同一口径（前端先用它归一化会话
+/// 键，这里再用它构造 PDU，两边必须得到同一串数字）：
+///
+/// * `+` 开头：国际号码，去掉 `+`；
+/// * 俄罗斯拨号计划（不带 `+` 时）：
+///   `8XXXXXXXXXX`（城际前缀）与 `9XXXXXXXXX`（省略前缀的手机号）都折成
+///   `7XXXXXXXXXX`，`7XXXXXXXXXX` 本身就是国际写法；
+/// * 其余保持原样，按国内 / 短号码下发（TON=0x81）—— 运营商短号码
+///   （如 `900`）必须走这一档。
+///
+/// 旧实现把「`86` 开头」当成国际号码，这是中国的拨号计划；俄罗斯的 `+7` /
+/// `8` 两种写法因此会按国内格式下发，同一联系人的归档也会分裂成两个会话。
+pub fn parse_address(raw: &str) -> Result<ParsedAddress, String> {
+    let raw = raw.trim();
+    let (plus, body) = match raw.strip_prefix('+') {
+        Some(rest) => (true, rest),
+        None => (false, raw),
+    };
+    if body.is_empty() || !body.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("Недопустимый формат номера получателя".to_string());
+    }
+    if body.len() > 20 {
+        return Err("Номер получателя слишком длинный (не более 20 цифр)".to_string());
+    }
+    let (international, digits) = if plus {
+        (true, body.to_string())
+    } else if body.len() == 11 && body.starts_with('8') {
+        (true, format!("7{}", &body[1..]))
+    } else if body.len() == 10 && body.starts_with('9') {
+        (true, format!("7{body}"))
+    } else if body.len() == 11 && body.starts_with('7') {
+        (true, body.to_string())
+    } else {
+        (false, body.to_string())
+    };
+    Ok(ParsedAddress {
+        international,
+        digits,
+    })
+}
+
+/// 俄罗斯号码的国际属性可由 7 加十位数字还原；其他国际号码必须保留
+/// 加号，避免归档、回复或再次解析时按国内号码处理。
+pub fn conversation_number(raw: &str) -> String {
+    match parse_address(raw) {
+        Ok(a) if a.international && !(a.digits.len() == 11 && a.digits.starts_with('7')) => {
+            format!("+{}", a.digits)
+        }
+        Ok(a) => a.digits,
+        Err(_) => raw.trim().to_string(),
+    }
+}
+
+/// 用地址后的 PID、DCS、七字节时间戳、UDL 和正文判断地址边界。
+/// 完全匹配优先于 GSM-7 末尾多一个填充字节，截短的正文不能算填充。
+fn tail_rank(rest: &[u8], octets: usize) -> Option<u8> {
+    let tail = rest.get(octets..)?;
+    let udl = *tail.get(9)? as usize;
+    let gsm7 = matches!(tail[1] & 0x0c, 0 | 0x0c);
+    let need = if gsm7 { (udl * 7).div_ceil(8) } else { udl };
+    match tail.len() - 10 {
+        n if n == need => Some(2),
+        n if gsm7 && n == need + 1 => Some(1),
+        _ => None,
+    }
+}
+
+/// TON=101 的长度字段在网有 septet 数、半字节数两种写法。
+/// 同分时取 TS 23.040 §9.1.2.5 的半字节写法；地址值最多占十个八位组。
+fn decode_alphanumeric(rest: &[u8], len: usize) -> Option<(usize, String)> {
+    let candidates = [((len * 7).div_ceil(8), len), (len.div_ceil(2), len * 4 / 7)];
+    let (_, octets, septets) = candidates
+        .into_iter()
+        .filter(|&(octets, septets)| octets <= 10 && septets > 0)
+        .filter_map(|(octets, septets)| Some((tail_rank(rest, octets)?, octets, septets)))
+        .max_by_key(|&(rank, _, _)| rank)?;
+    let text = gsm7::gsm7_to_string(&gsm7::unpack7(&rest[..octets], septets));
+    Some((octets, text))
+}
+
+/// 解析 TP-OA 的占用字节数和可读地址。截断的报文交由列表解析器跳过。
+fn decode_address(rest: &[u8], len: usize, type_of_address: u8) -> Option<(usize, String)> {
+    if (type_of_address & 0x70) == 0x50 && len > 0 {
+        return decode_alphanumeric(rest, len);
+    }
+    let octets = len.div_ceil(2);
+    let digits = swap_digits(rest.get(..octets)?, len);
+    Some((octets, format!("{}{}", ton_prefix(type_of_address), digits)))
+}
+
 /// 时间戳（7 字节，半字节交换）→ `20YY-MM-DD HH:MM:SS`。
 pub fn decode_timestamp(b: &[u8]) -> String {
     if b.len() < 7 {
@@ -165,34 +266,28 @@ pub fn decode_pdu(index: i64, status: i64, pdu: &str) -> Result<Sms, String> {
     // SMSC 信息（长度字节 + 内容）
     let smsc_len = b[i] as usize;
     i += 1 + smsc_len;
-    if i + 2 > b.len() {
+    if i + 3 > b.len() {
         return Err("PDU слишком короткий".to_string());
     }
 
     let pdu_type = b[i];
     i += 1;
-    let addr_digits = b[i] as usize;
+    let addr_len = b[i] as usize;
     i += 1;
     let addr_type = b[i];
     i += 1;
-    let addr_octets = addr_digits.div_ceil(2);
-    let sender = format!(
-        "{}{}",
-        ton_prefix(addr_type),
-        swap_digits(&b[i..(i + addr_octets).min(b.len())], addr_digits)
-    );
+    // 号码按半字节计长；字母数字发件人（TON=101）的长度字段另有含义，
+    // 由 decode_address 结合报文结构判定（见函数注释）。
+    let (addr_octets, sender) = decode_address(&b[i..], addr_len, addr_type)
+        .ok_or_else(|| "Некорректный адрес отправителя или длина PDU".to_string())?;
     i += addr_octets;
-
-    let _tp_pid = *b.get(i).unwrap_or(&0);
-    i += 1;
-    let tp_dcs = *b.get(i).unwrap_or(&0);
-    i += 1;
-
-    let timestamp = decode_timestamp(b.get(i..i + 7).unwrap_or(&[]));
-    i += 7;
-
-    let udl = *b.get(i).unwrap_or(&0) as usize;
-    i += 1;
+    if i + 10 > b.len() {
+        return Err("PDU слишком короткий".to_string());
+    }
+    let tp_dcs = b[i + 1];
+    let timestamp = decode_timestamp(&b[i + 2..i + 9]);
+    let udl = b[i + 9] as usize;
+    i += 10;
 
     // UDH：仅当 PDU-Type 的 UDHI 位（bit6）置位时存在
     let mut udh_octets = 0usize;
@@ -296,20 +391,10 @@ pub fn parse_storage(resp: &str) -> Storage {
 /// 返回 `(十六进制 PDU, TPDU 字节数)`。注意 `AT+CMGS=<n>` 要的是 **TPDU
 /// 字节数**，不含前导的 SMSC 长度字节 —— 多算一个字节模组会一直等数据。
 pub fn build_submit_pdu(number: &str, text: &str) -> Result<(String, usize), String> {
-    // `+` 开头或 `86` 开头按国际格式（0x91），否则国内格式（0x81）
-    let (addr_type, digits) = if let Some(d) = number.strip_prefix('+') {
-        (0x91u8, d.to_string())
-    } else if number.starts_with("86") {
-        (0x91u8, number.to_string())
-    } else {
-        (0x81u8, number.to_string())
-    };
-    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
-        return Err("Недопустимый формат номера получателя".to_string());
-    }
-    if digits.len() > 20 {
-        return Err("Номер получателя слишком длинный (не более 20 цифр)".to_string());
-    }
+    // 国际号码（含俄罗斯拨号计划的 8… / 9… 写法）用 0x91，其余国内格式（0x81）
+    let addr = parse_address(number)?;
+    let addr_type = if addr.international { 0x91u8 } else { 0x81u8 };
+    let digits = addr.digits;
 
     // 地址按数字成对交换，奇数位末字节高半字节填 0xF
     let chars: Vec<char> = digits.chars().collect();
@@ -408,6 +493,173 @@ mod tests {
     fn ton_prefix_marks_international_numbers() {
         assert_eq!(ton_prefix(0x91), "+");
         assert_eq!(ton_prefix(0x81), "");
+    }
+
+    /// 收件号码归一化：俄罗斯拨号计划的几种写法都必须按国际号码下发，
+    /// 运营商短号码与其余号码保持国内格式。结果须与前端
+    /// `parse.js::normalizePhoneNumber` 逐项一致（归档按这串数字分会话）。
+    #[test]
+    fn parse_address_follows_russian_numbering_plan() {
+        for (input, international, digits) in [
+            ("+79161234567", true, "79161234567"),
+            ("79161234567", true, "79161234567"),
+            ("89161234567", true, "79161234567"),
+            ("9161234567", true, "79161234567"),
+            ("+78005553535", true, "78005553535"),
+            ("88005553535", true, "78005553535"),
+            ("900", false, "900"),
+            ("1000", false, "1000"),
+            ("1045", false, "1045"),
+            ("12345678901", false, "12345678901"),
+            ("+8613800138000", true, "8613800138000"),
+            ("12345678901234567890", false, "12345678901234567890"),
+        ] {
+            let a = parse_address(input).unwrap();
+            assert_eq!(
+                (a.international, a.digits.as_str()),
+                (international, digits),
+                "input={input}"
+            );
+        }
+    }
+
+    #[test]
+    fn parse_address_rejects_malformed_input() {
+        for bad in [
+            "",
+            " ",
+            "+",
+            "+abc",
+            "8916a",
+            "8 916 123 45 67",
+            "89161234567;reboot",
+        ] {
+            assert!(parse_address(bad).is_err(), "{bad:?} 必须被拒");
+        }
+        assert!(parse_address(&"8".repeat(21)).is_err());
+    }
+
+    /// 俄罗斯号码的 SMS-SUBMIT：地址类型 0x91，号码为 7 + 10 位；
+    /// 短号码保持国内格式（0x81），不得被折成 +7…。
+    #[test]
+    fn build_submit_pdu_russian_numbers_use_international_ton() {
+        for input in ["+79161234567", "89161234567", "79161234567", "9161234567"] {
+            let (pdu, _len) = build_submit_pdu(input, "Ok").unwrap();
+            // SMSC 长度 00 | SUBMIT 01 | MR 00 | 号长 0B | TON 91 | 79161234567 半字节交换
+            assert!(
+                pdu.starts_with("0001000B919761214365F7"),
+                "input={input} pdu={pdu}"
+            );
+        }
+        let (pdu, _) = build_submit_pdu("900", "Ok").unwrap();
+        assert!(pdu.starts_with("0001000381"), "pdu={pdu}");
+    }
+
+    #[test]
+    fn conversation_numbers_preserve_international_ton_on_resend() {
+        for (input, key) in [
+            ("+12025550123", "+12025550123"),
+            ("+82000000000", "+82000000000"),
+            ("+9000000000", "+9000000000"),
+            ("+79000000000", "79000000000"),
+            ("89000000000", "79000000000"),
+            ("9000000000", "79000000000"),
+            ("900", "900"),
+        ] {
+            assert_eq!(conversation_number(input), key);
+            assert_eq!(conversation_number(key), key);
+            assert_eq!(parse_address(input), parse_address(key));
+        }
+        let (pdu, _) = build_submit_pdu(&conversation_number("+82000000000"), "Hi").unwrap();
+        assert!(pdu.starts_with("0001000B9128"));
+    }
+
+    #[test]
+    fn decode_wire_addresses_without_using_the_encoder() {
+        let sms = decode_pdu(1, 0, "00040ED05371592E0EBBD70008622102100000210400480069").unwrap();
+        assert_eq!(sms.sender, "Sberbank");
+        assert_eq!(sms.text, "Hi");
+        // 若把 06 当成 septet 数，错误边界后的正文恰好少一个字节。
+        let sms = decode_pdu(1, 0, "000406D04DEA1400086221021000002106041A043E0434").unwrap();
+        assert_eq!(sms.sender, "MTS");
+        assert_eq!(sms.text, "Код");
+        assert_eq!(sms.timestamp, "2026-12-20 01:00:00");
+    }
+
+    #[test]
+    fn accept_gsm_padding_but_skip_truncated_messages() {
+        let pdu = deliver_with_sender(3, 0xd0, &[0x4d, 0xea, 0x14]);
+        let sms = decode_pdu(1, 0, &format!("{pdu}00")).unwrap();
+        assert_eq!((sms.sender.as_str(), sms.text.as_str()), ("MTS", "Hi"));
+        for bad in ["000406", "0004048100", &pdu[..pdu.len() - 2]] {
+            assert!(decode_pdu(1, 0, bad).is_err());
+        }
+    }
+
+    /// 构造 SMS-DELIVER：发件人地址按给定的长度字节与类型写入，正文为 GSM-7 "Hi"。
+    fn deliver_with_sender(addr_len: u8, type_of_address: u8, addr: &[u8]) -> String {
+        let septets = gsm7::string_to_gsm7("Hi").unwrap();
+        let ud = gsm7::pack7(&septets);
+        let mut pdu: Vec<u8> = vec![0x00, 0x04, addr_len, type_of_address];
+        pdu.extend_from_slice(addr);
+        pdu.push(0x00); // PID
+        pdu.push(0x00); // DCS: 7-bit
+        pdu.extend_from_slice(&[0x21, 0x40, 0x13, 0x06, 0x91, 0x80, 0x30]);
+        pdu.push(septets.len() as u8);
+        pdu.extend_from_slice(&ud);
+        hex_encode(&pdu)
+    }
+
+    /// 字母数字发件人（俄罗斯银行、госуслуги 等）：长度字段为 septet 数的写法。
+    /// 旧实现按数字解码会得到 `351795c2` 这样的乱码。
+    #[test]
+    fn decode_alphanumeric_sender_with_septet_length() {
+        let septets = gsm7::string_to_gsm7("Sberbank").unwrap();
+        let addr = gsm7::pack7(&septets);
+        let pdu = deliver_with_sender(septets.len() as u8, 0xD0, &addr);
+        let sms = decode_pdu(1, 0, &pdu).unwrap();
+        assert_eq!(sms.sender, "Sberbank");
+        assert_eq!(sms.text, "Hi", "地址长度判错会让正文错位");
+        assert_eq!(sms.encoding, "GSM7");
+    }
+
+    /// 同一发件人、长度字段为半字节数（TS 23.040 §9.1.2.5 的字面写法）时同样能解。
+    #[test]
+    fn decode_alphanumeric_sender_with_semi_octet_length() {
+        let septets = gsm7::string_to_gsm7("Sberbank").unwrap();
+        let addr = gsm7::pack7(&septets);
+        let pdu = deliver_with_sender((addr.len() * 2) as u8, 0xD0, &addr);
+        let sms = decode_pdu(1, 0, &pdu).unwrap();
+        assert_eq!(sms.sender, "Sberbank");
+        assert_eq!(sms.text, "Hi");
+    }
+
+    /// 西里尔正文 + 字母数字发件人：地址解码不能影响 UCS-2 正文的起点。
+    #[test]
+    fn decode_alphanumeric_sender_with_ucs2_body() {
+        let septets = gsm7::string_to_gsm7("Gosuslugi").unwrap();
+        let addr = gsm7::pack7(&septets);
+        let body = gsm7::utf8_to_ucs2("Код: 1234");
+        let mut pdu: Vec<u8> = vec![0x00, 0x04, septets.len() as u8, 0xD0];
+        pdu.extend_from_slice(&addr);
+        pdu.push(0x00);
+        pdu.push(0x08); // DCS: UCS2
+        pdu.extend_from_slice(&[0x21, 0x40, 0x13, 0x06, 0x91, 0x80, 0x30]);
+        pdu.push(body.len() as u8);
+        pdu.extend_from_slice(&body);
+        let sms = decode_pdu(3, 1, &hex_encode(&pdu)).unwrap();
+        assert_eq!(sms.sender, "Gosuslugi");
+        assert_eq!(sms.text, "Код: 1234");
+    }
+
+    /// 长度字段为 0 的字母数字地址：没有可用候选，退回数字解码得到空地址，
+    /// 不 panic，正文仍按结构解析。
+    #[test]
+    fn decode_alphanumeric_sender_with_zero_length_does_not_panic() {
+        let pdu = deliver_with_sender(0, 0xD0, &[]);
+        let sms = decode_pdu(1, 0, &pdu).unwrap();
+        assert_eq!(sms.sender, "");
+        assert_eq!(sms.text, "Hi");
     }
 
     #[test]

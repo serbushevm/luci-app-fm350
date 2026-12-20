@@ -33,15 +33,16 @@ function notify(res, okMsg) {
 }
 
 /* 权威时间展示：只格式化后端 epoch（/api/time 返回），不拿浏览器时钟当时间源。
- * 时区由后端解析：系统时区优先，未配置/UTC 时默认北京时间（Asia/Shanghai）。
- * 优先用 Intl 按 IANA 时区格式化（支持夏令时），失败再按后端偏移兜底。 */
+ * 时区由后端解析：系统时区优先，未配置/UTC 时默认莫斯科时间（Europe/Moscow）。
+ * 优先用 Intl 按 IANA 时区格式化（支持夏令时），失败再按后端偏移兜底。
+ * 这里的缺省值必须与后端 nettime.rs 的 DEFAULT_TIMEZONE / DEFAULT_UTC_OFFSET_MINUTES 一致。 */
 function fmtBackendTime(ms, t) {
 	if (typeof ms !== 'number' || !isFinite(ms) || ms <= 0)
 		return '-';
 	t = t || {};
-	var zone = (typeof t.timezone === 'string' && t.timezone) ? t.timezone : 'Asia/Shanghai';
+	var zone = (typeof t.timezone === 'string' && t.timezone) ? t.timezone : 'Europe/Moscow';
 	var offset = (typeof t.utcOffsetMinutes === 'number' && isFinite(t.utcOffsetMinutes))
-		? t.utcOffsetMinutes : 480;
+		? t.utcOffsetMinutes : 180;
 	function p2(n) { return n < 10 ? '0' + n : '' + n; }
 	function fromOffset() {
 		var d = new Date(ms + offset * 60000);
@@ -85,6 +86,65 @@ function splitNtpServers(value) {
 		.filter(function(v) { return v.length > 0; });
 }
 
+/* IPv4 字面量：四段十进制，每段 0-255 且不带前导 0（与标准库的严格解析一致）。 */
+function isIpv4Literal(v) {
+	if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(v))
+		return false;
+	return v.split('.').every(function(p) {
+		return (p === '0' || p.charAt(0) !== '0') && parseInt(p, 10) <= 255;
+	});
+}
+
+/* IPv6 字面量（不含方括号与 zone id）：至多一个 `::`，每组 1-4 位十六进制，
+ * 没有 `::` 时必须恰好 8 组。返回规范化键（供去重），非法返回 null。 */
+function ipv6Key(v) {
+	var halves = v.toLowerCase().split('::');
+	if (halves.length > 2)
+		return null;
+	var head = halves[0] ? halves[0].split(':') : [];
+	var tail = (halves.length === 2 && halves[1]) ? halves[1].split(':') : [];
+	if (halves.length === 1 && head.length !== 8)
+		return null;
+	// 有 `::` 时显式组最多 7 个（`::` 至少代表一组 0）
+	if (halves.length === 2 && head.length + tail.length > 7)
+		return null;
+	var groups = head.slice();
+	if (halves.length === 2) {
+		for (var z = 8 - head.length - tail.length; z > 0; z--)
+			groups.push('0');
+	}
+	groups = groups.concat(tail);
+	for (var i = 0; i < groups.length; i++) {
+		if (!/^[0-9a-f]{1,4}$/.test(groups[i]))
+			return null;
+		groups[i] = String(parseInt(groups[i], 16));
+	}
+	return groups.join(':');
+}
+
+/* 公网连通性探测目标的列表校验器（逗号分隔的 IP 字面量，1-8 个）。
+ * 服务设置页是 CBI 表单，保存时直接写 UCI、不经过后端的 config::validate_value，
+ * 所以这里的检查必须是完整的：格式、地址族、重复项（IPv6 按规范化后的地址比较）。 */
+function probeTargetsValidator(ipv6) {
+	return function(section_id, value) {
+		var items = String(value || '').split(',').map(function (v) { return v.trim(); });
+		if (items.length > 8 || items.indexOf('') >= 0)
+			return _('Введите от 1 до 8 адресов');
+		var family = ipv6 ? 'IPv6' : 'IPv4';
+		var seen = {};
+		for (var i = 0; i < items.length; i++) {
+			var v = items[i];
+			var key = ipv6 ? ipv6Key(v) : (isIpv4Literal(v) ? v : null);
+			if (key === null || key === '0.0.0.0' || key === '0:0:0:0:0:0:0:0')
+				return _('Недопустимый адрес ') + family + ': ' + v;
+			if (seen[key])
+				return _('Повторяющийся адрес: ') + v;
+			seen[key] = true;
+		}
+		return true;
+	};
+}
+
 function ntpStatusNode(t) {
 	t = t || {};
 	var synced = t.synced === true;
@@ -95,8 +155,8 @@ function ntpStatusNode(t) {
 		: (enabled ? _('Время ещё не синхронизировано. Используются часы устройства.') : _('Синхронизация по NTP отключена. Используются часы устройства.'));
 	if (enabled && t.syncing && !synced)
 		title = _('Синхронизация времени по NTP…');
-	var tz = t.timezone || 'Asia/Shanghai';
-	var tzSource = (t.timezoneSource === 'system') ? _('Системный часовой пояс') : _('Пекинское время (по умолчанию)');
+	var tz = t.timezone || 'Europe/Moscow';
+	var tzSource = (t.timezoneSource === 'system') ? _('Системный часовой пояс') : _('Московское время (по умолчанию)');
 	var stateClass = synced ? 'is-ok' : (enabled ? 'is-warn' : 'is-off');
 
 	function kv(label, val, opts) {
@@ -1330,6 +1390,27 @@ return view.extend({
 		o.rmempty = false;
 		o.depends('unbound_policy', 'auto');
 
+		/* ---------------- 一之二之二、公网连通性探测目标 ---------------- */
+		s = m.section(form.NamedSection, 'main', 'fm350', _('Проверка доступа в интернет'));
+		s.description = _('Контроль доступа отправляет эхо-запрос (ICMP) с сотового интерфейса каждому адресу из списков; '
+			+ 'адреса разделяются запятыми, в каждом списке от 1 до 8. '
+			+ 'Если ни один адрес не ответил на ICMP, выполняется DNS-запрос к тем же адресам: ответ DNS также считается признаком доступности. '
+			+ 'Указывайте адреса, которые стабильно отвечают из сети вашего оператора. '
+			+ 'По умолчанию: 77.88.8.8, 8.8.8.8 (IPv4) и 2a02:6b8::feed:0ff, 2001:4860:4860::8888 (IPv6)');
+		s.anonymous = false;
+
+		o = s.option(form.Value, 'net_check_targets4', _('Адреса для проверки IPv4'),
+			_('Если ни один адрес не отвечает, доступ считается потерянным и запускается самовосстановление'));
+		o.default = '77.88.8.8,8.8.8.8';
+		o.rmempty = false;
+		o.validate = probeTargetsValidator(false);
+
+		o = s.option(form.Value, 'net_check_targets6', _('Адреса для проверки IPv6'),
+			_('Если ни один адрес не отвечает, пересоздаётся только субинтерфейс IPv6; переподключение возможно лишь при одновременной недоступности IPv4'));
+		o.default = '2a02:6b8::feed:0ff,2001:4860:4860::8888';
+		o.rmempty = false;
+		o.validate = probeTargetsValidator(true);
+
 		/* ---------------- 一之三、强制 DNS ---------------- */
 		s = m.section(form.NamedSection, 'main', 'fm350', _('Принудительные DNS'));
 		s.description = _('После успешного подключения плагин записывает четыре указанных ниже публичных DNS напрямую в созданные им '
@@ -1346,30 +1427,30 @@ return view.extend({
 		o.rmempty = false;
 
 		o = s.option(form.Value, 'dns4_primary', _('Основной DNS IPv4'),
-			_('Рекомендуемое значение: 119.29.29.29 (DNSPod)'));
+			_('Рекомендуемое значение: 77.88.8.8 (Yandex DNS)'));
 		o.datatype = 'ip4addr';
-		o.default = '119.29.29.29';
+		o.default = '77.88.8.8';
 		o.rmempty = false;
 		o.depends('dns_force', '1');
 
 		o = s.option(form.Value, 'dns4_secondary', _('Резервный DNS IPv4'),
-			_('Рекомендуемое значение: 223.5.5.5 (Alibaba Cloud)'));
+			_('Рекомендуемое значение: 77.88.8.1 (Yandex DNS)'));
 		o.datatype = 'ip4addr';
-		o.default = '223.5.5.5';
+		o.default = '77.88.8.1';
 		o.rmempty = false;
 		o.depends('dns_force', '1');
 
 		o = s.option(form.Value, 'dns6_primary', _('Основной DNS IPv6'),
-			_('Рекомендуемое значение: 2402:4e00:: (DNSPod)'));
+			_('Рекомендуемое значение: 2a02:6b8::feed:0ff (Yandex DNS)'));
 		o.datatype = 'ip6addr';
-		o.default = '2402:4e00::';
+		o.default = '2a02:6b8::feed:0ff';
 		o.rmempty = false;
 		o.depends('dns_force', '1');
 
 		o = s.option(form.Value, 'dns6_secondary', _('Резервный DNS IPv6'),
-			_('Рекомендуемое значение: 2400:3200::1 (Alibaba Cloud)'));
+			_('Рекомендуемое значение: 2a02:6b8:0:1::feed:0ff (Yandex DNS)'));
 		o.datatype = 'ip6addr';
-		o.default = '2400:3200::1';
+		o.default = '2a02:6b8:0:1::feed:0ff';
 		o.rmempty = false;
 		o.depends('dns_force', '1');
 
@@ -1387,9 +1468,9 @@ return view.extend({
 
 		o = s.option(form.DynamicList, 'ntp_servers', _('Серверы NTP'),
 			_('Опробуются по порядку, не более 8; допустимы домен, IP или host:port. По умолчанию: '
-				+ 'ntp.tencent.com, time.cloudflare.com, ntp.aliyun.com'));
+				+ 'ru.pool.ntp.org, ntp.msk-ix.ru, time.cloudflare.com'));
 		o.placeholder = _('Введите адрес и нажмите +, чтобы добавить');
-		o.default = 'ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com';
+		o.default = 'ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com';
 		o.rmempty = false;
 		o.allowduplicates = false;
 		o.depends('ntp_enable', '1');

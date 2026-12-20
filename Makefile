@@ -19,7 +19,7 @@ include $(TOPDIR)/rules.mk
 
 PKG_NAME:=luci-app-fm350
 PKG_VERSION:=1.2.0
-PKG_RELEASE:=38
+PKG_RELEASE:=40
 PKG_LICENSE:=GPL-3.0-only
 PKG_MAINTAINER:=LianXia233
 PKG_BUILD_PARALLEL:=1
@@ -120,7 +120,11 @@ define Package/$(PKG_NAME)/install
 	$(CP) $(CURDIR)/htdocs/luci-static/resources/* $(1)$(LUCI_HTDOCSDIR)/
 
 	# 配置文件、init 脚本、rpcd ucode 插件与 ACL
+	# uci-defaults 按文件名顺序执行：98 先把旧版中国区默认值迁移为俄罗斯区
+	# 默认值（APN / DNS / NTP），99 再预置接口骨架。
 	$(INSTALL_DIR) $(1)/etc/uci-defaults
+	$(INSTALL_BIN) $(CURDIR)/root/etc/uci-defaults/98-fm350-ru-defaults \
+		$(1)/etc/uci-defaults/98-fm350-ru-defaults
 	$(INSTALL_BIN) $(CURDIR)/root/etc/uci-defaults/99-fm350-network \
 		$(1)/etc/uci-defaults/99-fm350-network
 	$(INSTALL_DIR) $(1)/etc/config

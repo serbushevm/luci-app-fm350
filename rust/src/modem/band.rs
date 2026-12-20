@@ -39,6 +39,8 @@ pub fn nr_band_from_arfcn(arfcn: i64) -> Option<&'static str> {
         // n38 的下行频段（2570-2620 MHz）整体落在 n41（2496-2690 MHz）内，
         // 仅凭 ARFCN 无法区分，此处显式标注重叠而不是二选一。
         _ if (2570.0..=2620.0).contains(&mhz) => "n38/n41",
+        // n7 的下行频段（2620-2690 MHz）同样整体落在 n41 内，只标注重叠。
+        _ if (2620.0..=2690.0).contains(&mhz) => "n7/n41",
         _ if (1880.0..=1920.0).contains(&mhz) => "n39",
         _ if (2300.0..=2400.0).contains(&mhz) => "n40",
         _ if (2496.0..=2690.0).contains(&mhz) => "n41",
@@ -52,17 +54,46 @@ pub fn nr_band_from_arfcn(arfcn: i64) -> Option<&'static str> {
 /// 由 E-UTRA EARFCN 反推频段号（3GPP TS 36.101 表 5.7.3-1 的取值区间）。
 ///
 /// 直接按区间判定，不引入浮点换算，也就不会出现边界误差。
+///
+/// 原表只列了中国的主力频段。俄罗斯四大运营商的主力是 **B3 / B7 / B20**
+/// （B7、B20 原先缺席，模组未上报 `<band>` 时这两种制式的小区就显示不出
+/// 频段名），这里按同一张 3GPP 表补齐模组支持的其余常用 FDD / TDD 频段。
+/// 载波频率可能重叠，但 LTE 下行 EARFCN 为各频段分配了独立编号。
 pub fn lte_band_from_earfcn(earfcn: i64) -> Option<&'static str> {
     Some(match earfcn {
         0..=599 => "B1",
+        600..=1199 => "B2",
         1200..=1949 => "B3",
+        1950..=2399 => "B4",
         2400..=2649 => "B5",
+        2750..=3449 => "B7",
         3450..=3799 => "B8",
+        5010..=5179 => "B12",
+        5180..=5279 => "B13",
+        5280..=5379 => "B14",
+        5730..=5849 => "B17",
+        5850..=5999 => "B18",
+        6000..=6149 => "B19",
+        6150..=6449 => "B20",
+        8040..=8689 => "B25",
+        8690..=9039 => "B26",
+        9210..=9659 => "B28",
+        9870..=9919 => "B31",
         36200..=36349 => "B34",
         37750..=38249 => "B38",
         38250..=38649 => "B39",
         38650..=39649 => "B40",
         39650..=41589 => "B41",
+        41590..=43589 => "B42",
+        43590..=45589 => "B43",
+        45590..=46589 => "B44",
+        65536..=66435 => "B65",
+        66436..=67335 => "B66",
+        67336..=67535 => "B67",
+        67536..=67835 => "B68",
+        67836..=68335 => "B69",
+        68336..=68585 => "B70",
+        68586..=68935 => "B71",
         _ => return None,
     })
 }
@@ -207,8 +238,44 @@ pub fn bandwidth_text(rat: &str, code: &str) -> Option<String> {
 /// 非权威映射：`AT+COPS?` 在 numeric 格式下只回数字码（实测本模组回
 /// "46000"），这里补一个可读名只为界面友好，原始数字码始终保留在
 /// `operator` 字段。未收录的编码返回空串，界面照旧显示数字码。
+///
+/// 本分支面向俄罗斯，`250xx` 用运营商自己的品牌写法（界面语言为俄语）；
+/// 中国号段（`460xx`）的条目保留，SIM 在中国漫游时同样有可读名。
+/// 只收录全国性运营商、在用的地方运营商与自带 MNC 的 MVNO；地方号段与
+/// 虚拟运营商变动频繁，未收录的走 `+GTCURCAR` 兜底。
+///
+/// 数字格式正常为 5 位（MCC + 两位 MNC）。个别固件会吞掉 MNC 的前导 0
+/// （25001 → 2501）：MNC 至少两位，所以 4 位数字按「MCC + 一位 MNC」唯一
+/// 还原，МТС 这类 `01` 号段才查得到。
 pub fn operator_name(code: &str) -> &'static str {
+    let code = code.trim();
+    let padded;
+    let code = if code.len() == 4 && code.bytes().all(|b| b.is_ascii_digit()) {
+        padded = format!("{}0{}", &code[..3], &code[3..]);
+        padded.as_str()
+    } else {
+        code
+    };
     match code {
+        // 俄罗斯（MCC 250）
+        "25001" => "МТС",
+        "25002" | "25014" => "МегаФон",
+        "25099" | "25028" => "Билайн",
+        "25020" => "T2 (Tele2)",
+        "25011" => "Yota",
+        "25039" => "Ростелеком",
+        "25007" | "25015" => "SMARTS",
+        "25003" => "НСС",
+        "25004" => "Сибчеллендж",
+        "25005" => "ЕТК",
+        "25013" => "Кубань GSM",
+        "25027" => "Летай",
+        "25035" => "Мотив",
+        "25060" => "Волна мобайл",
+        "25045" => "Газпромбанк Мобайл",
+        "25050" => "СберМобайл",
+        "25062" => "Т-Мобайл",
+        // 中国（MCC 460）
         "46000" | "46002" | "46004" | "46007" | "46008" => "China Mobile",
         "46001" | "46006" | "46009" => "China Unicom",
         "46003" | "46005" | "46011" | "46012" => "China Telecom",
@@ -330,7 +397,67 @@ mod tests {
         assert_eq!(lte_band_from_earfcn(38400), Some("B39"));
         assert_eq!(lte_band_from_earfcn(39000), Some("B40"));
         assert_eq!(lte_band_from_earfcn(40000), Some("B41"));
-        assert_eq!(lte_band_from_earfcn(1000), None);
+        // 频段之间的空隙（B6 的 2650-2749）仍然不做猜测
+        assert_eq!(lte_band_from_earfcn(2650), None);
+        assert_eq!(lte_band_from_earfcn(5000), None);
+    }
+
+    /// 俄罗斯主力频段 B7 / B20 必须能由 EARFCN 反推：模组未上报 `<band>` 时
+    /// 这是界面显示频段名的唯一来源。取值含区间端点与现网常用中心频点。
+    #[test]
+    fn lte_band_ranges_cover_russian_b7_and_b20() {
+        for (earfcn, band) in [
+            (2750, "B7"),  // 2620 MHz（下缘）
+            (3100, "B7"),  // 2650 MHz（中心）
+            (3449, "B7"),  // 2690 MHz（上缘）
+            (6150, "B20"), // 791 MHz（下缘）
+            (6300, "B20"), // 806 MHz（俄罗斯 LTE-800 常用）
+            (6449, "B20"), // 821 MHz（上缘）
+            (1650, "B3"),  // 1815 MHz
+            (600, "B2"),
+            (1950, "B4"),
+            (5010, "B12"),
+            (5730, "B17"),
+            (6150 - 1, "B19"),
+            (8040, "B25"),
+            (8690, "B26"),
+            (9210, "B28"),
+            (9870, "B31"),
+            (9919, "B31"),
+            (41590, "B42"),
+            (43590, "B43"),
+            (46110, "B44"),
+            (65536, "B65"),
+            (66435, "B65"),
+            (66436, "B66"),
+            (67335, "B66"),
+            (67336, "B67"),
+            (67536, "B68"),
+            (67836, "B69"),
+            (68336, "B70"),
+            (68586, "B71"),
+            (68935, "B71"),
+        ] {
+            assert_eq!(lte_band_from_earfcn(earfcn), Some(band), "earfcn={earfcn}");
+        }
+        // 相邻频段的边界互不吞并
+        assert_eq!(lte_band_from_earfcn(6150 - 1), Some("B19"));
+        assert_eq!(lte_band_from_earfcn(6450), None);
+        assert_eq!(lte_band_from_earfcn(9920), None);
+        assert_eq!(lte_band_from_earfcn(68936), None);
+        assert_eq!(lte_band_from_earfcn(74643), None);
+    }
+
+    /// 2620-2690 MHz 同时是 n7 的下行与 n41 的一部分：标注重叠，不再一律记作 n41。
+    #[test]
+    fn nr_band_marks_n7_overlap_with_n41() {
+        // n7 下行 2620-2690 MHz ↔ NR-ARFCN 524000-537999（取区间内部的频点）
+        assert_eq!(nr_band_from_arfcn(525_000), Some("n7/n41")); // 2625 MHz
+        assert_eq!(nr_band_from_arfcn(530_000), Some("n7/n41")); // 2650 MHz
+        assert_eq!(nr_band_from_arfcn(537_990), Some("n7/n41")); // 2689.95 MHz
+                                                                 // 2496-2570 MHz 仍是 n41 独有区间
+        assert_eq!(nr_band_from_arfcn(500_000), Some("n41"));
+        assert_eq!(nr_band_from_arfcn(513_990), Some("n41")); // 2569.95 MHz
     }
 
     #[test]
@@ -342,5 +469,41 @@ mod tests {
         assert_eq!(operator_name("46015"), "China Broadnet");
         assert_eq!(operator_name("31026"), "");
         assert_eq!(operator_name(""), "");
+    }
+
+    /// 俄罗斯运营商（MCC 250）：四大运营商、Yota、Ростелеком 与自带 MNC 的 MVNO
+    /// 都要有可读名，否则状态页只显示数字码并多下发一次 `+GTCURCAR`。
+    #[test]
+    fn operator_lookup_covers_russian_carriers() {
+        for (code, name) in [
+            ("25001", "МТС"),
+            ("25002", "МегаФон"),
+            ("25014", "МегаФон"),
+            ("25099", "Билайн"),
+            ("25028", "Билайн"),
+            ("25020", "T2 (Tele2)"),
+            ("25011", "Yota"),
+            ("25039", "Ростелеком"),
+            ("25007", "SMARTS"),
+            ("25015", "SMARTS"),
+            ("25005", "ЕТК"),
+            ("25035", "Мотив"),
+            ("25027", "Летай"),
+            ("25050", "СберМобайл"),
+            ("25062", "Т-Мобайл"),
+        ] {
+            assert_eq!(operator_name(code), name, "code={code}");
+        }
+        // 未收录的俄罗斯号段返回空串，由调用方走模组上报名兜底
+        assert_eq!(operator_name("25016"), "");
+        assert_eq!(operator_name("25043"), "");
+        // 固件吞掉 MNC 前导 0 时仍能查到
+        assert_eq!(operator_name("2501"), "МТС");
+        assert_eq!(operator_name("2502"), "МегаФон");
+        // 3 位 MNC 不受补零影响；非数字不 panic
+        assert_eq!(operator_name("46011"), "China Telecom");
+        assert_eq!(operator_name("1234"), "");
+        assert_eq!(operator_name("2501x"), "");
+        assert_eq!(operator_name(" 25001 "), "МТС");
     }
 }

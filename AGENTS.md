@@ -9,10 +9,16 @@
 - **作者与署名**：`LianXia233` 是项目维护者（`Makefile` 的 `PKG_MAINTAINER`）。UI 重写、样式调整和代码迁移必须保留作者标识、版权声明与仓库元数据，除非维护者明确要求，不得删除或弱化。
 - **产品形态**：适用于 Fibocom FM350-GL 5G 模组的 LuCI JS 前端 + Rust 静态二进制后端 `fm350d`（同时提供 CLI）。无 Lua/Python 后端；前端直连 LuCI/ubus。
 - **界面语言（本分支自 r36 起为俄语）**：界面与用户可见消息由简体中文整体翻译为**俄语**，不使用 `.lmo`。范围：前端全部 JS、`menu.d` 标题、ACL 描述、`Makefile` 包元数据、init 脚本提示、`fm350.uc` 错误，以及 Rust 后端的用户可见消息（API/RPC 错误、配置校验、JSON 文本字段、CLI 帮助与输出）。源码注释、日志（`infof!` / `warnf!`）、测试内部消息、`README.md` 与本文件仍为中文。新增用户可见文案一律用俄语，并遵守 §3「文案即契约」；俄语比中文长，改标签后按 §4 的手机视口实测溢出。
+- **地区默认值（本分支自 r39 起面向俄罗斯运营商）**：上游的默认值与参考表按中国运营商设计，本分支改为俄罗斯口径。新增默认值时同样按俄罗斯取值，并保持前后端一致（两侧各有单测钉住同一组值）：
+  - APN 默认 `internet`（`config.rs`、`root/etc/config/fm350`、`dial.js` 三处一致）；强制 DNS 默认 Yandex DNS **基础模式（不过滤）**：`77.88.8.8` / `77.88.8.1`，`2a02:6b8::feed:0ff` / `2a02:6b8:0:1::feed:0ff`。`feed:bad` / `feed:a11` 是 Yandex 的「安全 / 家庭」过滤模式，会拦截网站，不得用作默认值。NTP 默认 `ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com`；时区默认 `Europe/Moscow`。
+  - 公网连通性探测目标由 `net_check_targets4` / `net_check_targets6` 配置，不得再写死某一个国家的 anycast（见 §3）。
+  - `modem/band.rs::operator_name` 以 MCC 250 为主（460 条目保留，供中国漫游）；EARFCN / ARFCN 表必须覆盖 B3 / B7 / B20 与 n78，改动时同步 `network.js`、`parse.js` 与 `scripts/test_network.js` 里的镜像表；`BAND_PRESETS` 按俄罗斯频段组织。
+  - SMS 号码按俄罗斯拨号计划归一化：`+7…` / `8…` / `9…` → `7…`，短号码保持国内格式（见 §3）。
+  - 用户可见文案与界面中不再以中国运营商为参照（快捷按钮、预设、提示语）。
 - **主要目录**：
   - `htdocs/luci-static/resources/view/fm350/`：6 个页面 `status.js`、`dial.js`、`network.js`、`sms.js`、`at.js`、`settings.js`。
   - `htdocs/luci-static/resources/fm350/`：公共模块 `api.js`（RPC 封装、样式注入、小提示增强）、`compat.js`（LuCI 兼容垫片、移动端视口、缓存版本）、`rpc.js`（短信 AtWs 适配）、`parse.js`、`theme.js`、`ui.js`、`mt5700.js`、`tabmenu.js`；样式 `mt5700.css`、`global.css`、`at.css`、`css/{fm350,dialog,mobile,sms,vantage-compat}.css`；以及 `bg/*.webp`、头像、`mascot.png` 等静态资源。
-  - `root/`：`etc/config/fm350`（UCI 默认配置）、`etc/init.d/fm350d`（procd 服务）、`etc/uci-defaults/99-fm350-network`（首次安装预置 `network.fm350` / `fm350v6` 骨架并设 `auto=1`）、`usr/share/luci/menu.d/luci-app-fm350.json`、`usr/share/rpcd/acl.d/luci-app-fm350.json`、`usr/share/rpcd/ucode/fm350.uc`。
+  - `root/`：`etc/config/fm350`（UCI 默认配置）、`etc/init.d/fm350d`（procd 服务）、`etc/uci-defaults/98-fm350-ru-defaults`（一次性迁移：把与旧版中国区出厂值逐字相同的 APN / DNS / NTP 换成俄罗斯区默认值，用户改过的值不动）、`etc/uci-defaults/99-fm350-network`（首次安装预置 `network.fm350` / `fm350v6` 骨架并设 `auto=1`）、`usr/share/luci/menu.d/luci-app-fm350.json`、`usr/share/rpcd/acl.d/luci-app-fm350.json`、`usr/share/rpcd/ucode/fm350.uc`。
   - `rust/`：单 crate `fm350d`（lib + 薄 bin）。模块包括 `at/`（端口探测、独占 worker、优先级队列、AT 解析/URC/守卫）、`api/`（HTTP 路由、预算）、`rpc/`（本地 newline-JSON RPC）、`daemon/`（拨号、IPv6、数据/公网守卫、端口看护、热插拔、SSH 转发）、`modem/`、`net/`（接口、DNS、网关、v6、自愈）、`nettime.rs`、`sms/`、`imei.rs`、`config.rs`、`state_cache.rs`、`async_runtime.rs`、`rt/`、`cli.rs`。
   - `scripts/`：`build-release.sh`（双格式发布构建）、`clean-release-assets.sh`、`test_network.js`（前端解析回归）及若干实机诊断/部署脚本。
   - `f22-atproxy/`：可选的模组侧 F22 固件改造（atproxy/USB ADB/dropbear），**不参与主插件 Makefile 构建**；其红线见该目录 `README.md`（atproxy 只允许下发 EMBIND，不得下发 CGDCONT/APN 或任何 IMEI 命令）。
@@ -27,9 +33,12 @@
 export PATH="$HOME/.cargo/bin:$PATH"   # 视本机 Rust 安装位置而定
 cargo fmt --manifest-path rust/Cargo.toml --check
 cargo clippy --locked --manifest-path rust/Cargo.toml --all-targets -- -D warnings
-cargo test --locked --manifest-path rust/Cargo.toml   # 当前基线 337 项通过
-node scripts/test_network.js                          # 当前 99 项通过
+cargo test --locked --manifest-path rust/Cargo.toml   # 当前基线 364 项通过
+node scripts/test_network.js                          # 当前 267 项通过
+sh scripts/test_ru_defaults.sh                        # UCI 迁移与失败重试
 ```
+
+- `net::probe::connectivity_tests` 里三个 DNS 回环用例需要 Linux（`SO_BINDTODEVICE`）。macOS 上它们打印 `skip:` 后直接通过，等于没有执行；Linux 上会实际执行（2026-12-20 在内核 7.0 的容器里验证过，不带 `NET_RAW` 也能通过）。改动 `dns_probe` / `bind_to_device` 后要在 Linux 环境（或实机）里实跑一次，不能只看本机绿灯。
 
 - 改动前端 JS 后，用 Node `vm.compileFunction` 编译检查 `htdocs/**/*.js`（LuCI 视图允许顶层 `return`，不能用 `node --check` 判脚本语法）。
 - 改动 `root/usr/share/rpcd/ucode/fm350.uc` 后执行 `ucode -s root/usr/share/rpcd/ucode/fm350.uc`（设备 ucode 不一定支持 `-c`）。
@@ -66,7 +75,7 @@ node scripts/test_network.js                          # 当前 99 项通过
 - **状态缓存**：`state_cache.rs` 对 `status/info/signal/pdp/cell/lock/rat/imei/net` 提供 TTL、single-flight 和活跃键后台预热；写请求前后与热插拔必须 `invalidate_all`，并用 `epoch` 阻止在途旧结果回填；`/api/ports`、`/api/events`、`/api/ping` 不缓存。新增读缓存需明确 TTL、活跃窗口、失效路径。
 - **AT 端口探测**：配置值优先使用 sysfs 稳定路径（如 `usb-usb2-2-1:1.6`），`at::port` 扫描 `/sys/class/tty` + `/dev` 生成候选并按 current → `at_ok == Some(true)` → likely FM350 → 名称排序；`probe=1` 时并行探测，只对 likely FM350 的**非当前口**发 `\rAT\r` 判断 `at_ok`，当前 daemon 独占持有的口标记“Настроенный порт (удерживается fm350d монопольно)”而不探测；`probe=1` 结果由 ucode 以 `ports.p` 键做 6s 读缓存（`probe=0` 走 `ports.np`）。前端标签语义为 `★ ttyUSB3 · Интерфейс 1.6 · Используется · Отвечает на AT` / `ttyUSB0 · Интерфейс 1.2 · Не отвечает на AT`。
 - **rpcd ucode 边界**：`fm350.uc` 是薄代理：按 `api_port` 读 `/proc/net/tcp` 预检监听，`timeout + nc` 连接 `127.0.0.1:<port>` 发送一行 JSON、读回一行 JSON；不依赖 ucode `json` 模块（响应原样放入 `raw`，前端 `JSON.parse`）。保留：0600 临时文件、`_rid` 白名单、15s 后端熔断标记、6s 读缓存、无模组快速失败、带参方法必须声明 `args`（字符串类型，`items/all` 等例外按现有约定）。不要盲目改成阻塞更久的同步调用。
-- **进程与配置**：`/etc/init.d/fm350d` 用 procd 拉起 `fm350d daemon`；`stop_service` **不得**执行 `hangup`（否则会持久化删除 `network.fm350/fm350v6`），显式断链只走 `fm350d hangup`/LuCI/API；卸载清理由 Makefile `prerm` 负责。UCI 默认值集中在 `config.rs` 的 `impl Default`，`root/etc/config/fm350` 与之保持语义一致。
+- **进程与配置**：`/etc/init.d/fm350d` 用 procd 拉起 `fm350d daemon`；`stop_service` **不得**执行 `hangup`（否则会持久化删除 `network.fm350/fm350v6`），显式断链只走 `fm350d hangup`/LuCI/API；卸载清理由 Makefile `prerm` 负责。UCI 默认值集中在 `config.rs` 的 `impl Default`，`root/etc/config/fm350` 与之保持语义一致。`/etc/config/fm350` 是 conffile：用户改过之后包管理器不会用新版覆盖它，所以**再次更改默认值时**，除了改这两处，还要新增一个一次性 uci-defaults 脚本（用新文件名，旧脚本成功后已被删除），只替换与旧出厂值逐字相同的项，用户自己填过的值一律不动。
 - **文案即契约（俄语文案）**：下列逻辑按消息文本的子串做判断，改动相关文案必须两侧同步，改完跑 `cargo test` 与 `node scripts/test_network.js`：
   - `daemon/dial.rs::is_no_service_error`（转小写后比较）：`нет регистрации в сети` / `нет attach eps` / `attach eps не завершён` / `sim не готова`，产生方在 `modem/pdp.rs`；
   - `api/route.rs` 的 SMS 发送「结果不明」分类（转小写后比较 `тайм-аут` / `не отвечает`）：凡原文含「超时」/「无应答」的 AT 层错误（`at/mod.rs`、`at/handle.rs`、`at/queue.rs`、`rpc/mod.rs`）译文必须带对应 token，否则超时会被误判为「明确拒绝」并可能触发前端重发；
@@ -74,8 +83,10 @@ node scripts/test_network.js                          # 当前 99 项通过
 
 ### 时间、网络与安全约束
 
-- **权威时间**：业务墙上时间统一走 `crate::nettime::now_ms()` / `now_ts()` / `now_local_string()`；配置 `ntp_enable`、`ntp_servers`（默认 `ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com`，最多 8 个）、`ntp_sync_interval`（60–86400s）；NTP 失败如实 `source="device"`/`synced=false`，曾成功则保留偏移并标 stale。业务代码禁止裸调 `SystemTime::now()`/`libc::time()`（`nettime.rs` 内部除外）；耗时统一用 `Instant`/`tokio::time::Instant`/`performance.now()`。
-- **时间展示**：默认 `Asia/Shanghai`，优先系统 `system.@system[0].zonename/timezone`，OpenWrt 默认 UTC 时回退北京时间；后端 `/api/time` 暴露时区字段。前端只格式化后端时间或明确已知时间，禁止无参 `new Date()` 伪造当前时间。
+- **权威时间**：业务墙上时间统一走 `crate::nettime::now_ms()` / `now_ts()` / `now_local_string()`；配置 `ntp_enable`、`ntp_servers`（默认 `ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com`，最多 8 个）、`ntp_sync_interval`（60–86400s）；NTP 失败如实 `source="device"`/`synced=false`，曾成功则保留偏移并标 stale。业务代码禁止裸调 `SystemTime::now()`/`libc::time()`（`nettime.rs` 内部除外）；耗时统一用 `Instant`/`tokio::time::Instant`/`performance.now()`。
+- **时间展示**：默认 `Europe/Moscow`（UTC+3），优先系统 `system.@system[0].zonename/timezone`，OpenWrt 默认 UTC 时回退莫斯科时间。固定偏移表 `nettime::fixed_zone_offset` 覆盖俄罗斯各时区；表外时区先解析系统 POSIX `timezone` 串，再交给 libc —— procd 服务没有 `TZ`，未装 zoneinfo 的设备上 `localtime_r` 只会返回 UTC，不能把它排在前面。后端 `/api/time` 暴露时区字段，`settings.js` 的缺省时区与偏移必须与后端常量一致。前端只格式化后端时间或明确已知时间，禁止无参 `new Date()` 伪造当前时间。
+- **公网连通性探测**：`net::probe::check_connectivity4/6` 绑定数据网卡先向配置目标发 ICMP，全部无应答再用 DNS 查询（根域 NS，UDP/53）兜底；目标是否回应 ICMP 是第三方的策略，回应 DNS 查询才是它们的本职。兜底探测必须 `SO_BINDTODEVICE` 绑定数据网卡；绑定失败（非 Linux、无 `CAP_NET_RAW`）时宁可只认 ICMP，也不得退化成不绑定网卡的探测（经别的 WAN 的 NAT 改写后会得到假阳性）。目标列表由 `probe_targets4/6` 解析成 `IpAddr` 后再拼 `ping` 命令；配置为空或全部非法时回落默认值，绝不能出现空列表（空列表会让 `net_guard` 每一轮都判断网）。
+- **SMS 地址**：`sms::pdu::parse_address` 与前端 `parse.js::normalizePhoneNumber` 必须对同一输入给出同一串数字 —— 归档按它分会话，`/api/sms` 的 `send` 用同一串数字发送、去重与归档。规则：带 `+` 为国际号码；不带 `+` 时 `8XXXXXXXXXX`、`9XXXXXXXXX` 折成 `7XXXXXXXXXX`，`7XXXXXXXXXX` 视为国际；其余按国内格式（TON 0x81）下发，运营商短号码不得被折成 `+7…`。除可由数字还原国际属性的俄罗斯号码外，会话键须保留国际前缀 `+`（`conversation_number` 与 `smsConversationNumber` 一致），字母数字发件人不得拼成收件号码。短信中心 `at_cmd::set_sms_center` 用同一规则。字母数字发件人（TON 101）的长度字段有「septet 数」与「半字节数」两种在网写法，`pdu::decode_alphanumeric` 用地址字段之后的报文结构判定，不得只按其中一种解码。
 - **DNS 与 IPv6**：`dns_force=1` 时把 `dns4_*`/`dns6_*` 写入 `network.<iface>.dns` 与 IPv6 子接口并 `peerdns=0`；同时把受管 IPv6 DNS 合并写入 `dhcp.lan.dns`（强制值优先，保留其他 LAN DNS 条目；首次写入前备份到 `/etc/fm350-lan-dns.bak`），重载时**优先 `odhcpd`，未运行时兜底 `dnsmasq`**；关闭强制 DNS 或 IPv6 时回滚并删除备份。IPv6 默认 `v6_mode=dhcpv6`（netifd 拉起 odhcp6c，并在 `fm350v6` 接口写 `extendprefix=1`；插件侧 `extendprefix` 选项自 1.0.3 起已废弃、后端不再消费，仅兼容旧配置读取），不要破坏双栈独立探测/恢复（v6 单栈故障不触发整体重拨）。
 - **IMEI 安全不变式（CI 强制）**：只读路径 `AT+EGMREXT=0,7` 必须存在；写入必须有 `if !cfg.imei_write` 门禁和 `at/guard.rs::is_imei_write` 拦截；`root/etc/config/fm350` 必须保持 `option imei_write '0'`，前端写入需二次确认。默认配置与文案不得把写入描述成普通操作。
 - **密钥与隐私**：`keys/` 只允许公开验证材料；apk 签名私钥只能放 GitHub Secret `FM350_APK_SIGNING_KEY`，禁止入库或进入 Actions cache。任何源码、日志、测试夹具、示例、提交说明都不得出现真实用户手机号、邮箱、公网 IP、IMEI/设备标识或可认证凭据。
@@ -105,7 +116,8 @@ node scripts/test_network.js                          # 当前 99 项通过
 - **全站小提示**：`api.js` 的 `startHints/scanHints/enhanceHint` 会接管 `.cbi-value-description`、`.cbi-map-descr`、`.cbi-section-descr`：默认折叠为单行（仅在内容确实溢出时显示 ⓘ），点击右侧 `.fm350-hint-toggle` 原地展开/收起，MutationObserver 处理异步/隐藏 depends 项，ResizeObserver 重测宽度；`mobile.css` 隐藏 Vantage 自带 `.vt-help`/`.vt-help-pop`。新增说明直接使用这些标准 class 即可，不要手写 `.vt-help` 浮层或依赖主题异步帮助脚本；提示文案要完整，避免被截断后无展开入口。
 - **CBI DynamicList 陷阱（NTP 服务器列表）**：`settings.js` 中 `ntp_servers` 用 `form.DynamicList`，`cfgvalue` 返回字符串数组，`write` 去重/限 8 项后 `uci.set` 逗号串。LuCI 把 `validate` 挂到列表容器 `div` 上，触发时传入的 `value` 恒为空串；`validate` 必须在该情况下通过 `this.getUIElement(section_id).getValue()` 读取完整数组，只有新增单行输入框的即时校验才收到字符串并应拒绝空白/逗号。回归验证：添加/删除通过触摸 `×`、非法格式拦截、保存并应用回写 UCI。
 - **AT 端口选择前端**：`settings.js` 的选项 value 使用稳定路径；后台 `api.ports('1')` 自动探测并刷新下拉，刷新时必须定位真实 `<select>`（优先 `document.getElementById('widget.cbid.fm350.main.at_port')`，找不到再从 widget 容器找 `select`），**不能**把 `<option>` 写进 `ui.Select.node` 外层容器（会导致下拉框消失）；异步回调捕获当前选项引用，避免被后续表单选项覆盖。首屏仍用 `probe=0` 秒开，render 后延迟后台 probe。
-- **解析回归**：`scripts/test_network.js` 通过 `function fmtNum` 到 `function parseEmmchlock` 的文本锚点抽取 `network.js` 纯函数并与内嵌 Rust 等价实现逐项对拍；改动该区段时不要破坏锚点，并同步更新测试。
+- **解析回归**：`scripts/test_network.js` 通过 `function fmtNum` 到 `function parseEmmchlock` 的文本锚点抽取 `network.js` 纯函数并与内嵌 Rust 等价实现逐项对拍（`rustNrArfcn` ↔ `nr_band_from_arfcn`、`rustLteArfcn` ↔ `lte_band_from_earfcn`）；改动该区段时不要破坏锚点，并同步更新测试。测试还钉住 `BAND_PRESETS` 的清单与参数（LTE 必须用 `100+n`、NR 用 `"50"+n`，裸频段号会被模组当成 UMTS 频段），以及 `parse.js::normalizePhoneNumber` 与 Rust `parse_address` 的同一张测试表。
+- **地区相关的前端默认值**：`settings.js` 的 `fmtBackendTime` / `ntpStatusNode` 缺省时区与偏移、DNS 与 NTP 字段的 `o.default` 及提示、`dial.js` 的 APN `o.default` 与快捷按钮，都必须与后端默认值一致。`net_check_targets4/6` 用 `form.Value` 加 `probeTargetsValidator`（逗号分隔的 IP 字面量，1–8 个），保存时后端 `config::validate_value` 再校验一次。`dial.js` 把 APN 快捷按钮注入 APN 字段的 `.cbi-value-description`，移动端会被全站小提示折叠成单行（点 ⓘ 展开），这是既有行为，改这段时注意别把按钮挪到折叠区之外。
 - 其余注意：移动端弹窗在 `css/dialog.css` 统一；短信页有独立 `sms.css` 与 `MOBILE_CSS_VERSION`；所有页面公共能力放 `api.js`/`compat.js`/`ui.js`，不要依赖某页偶然加载的模块；不要改作者标识与版权声明。
 
 ## 5. 提交、推送与脱敏

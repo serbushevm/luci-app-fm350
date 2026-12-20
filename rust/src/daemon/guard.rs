@@ -5,7 +5,7 @@
 //! | 层 | 看什么 | 说明 |
 //! |---|---|---|
 //! | 数据面健康（`data_guard`） | 数据网卡的 `tx_errors` / `tx_packets` 计数器 | 发现 USB 数据端点 stall —— ARP 能通、地址路由都在，但一个包都发不出去 |
-//! | 公网连通性（`net_guard`） | 绑定数据网卡向公共 DNS 发 ICMP | 发现「拿到地址却出不去」—— PDP 激活、地址/路由/网关 ARP 都正常，但运营商侧承载异常 |
+//! | 公网连通性（`net_guard`） | 绑定数据网卡向配置的探测目标发 ICMP（全无应答时再用 DNS 查询兜底） | 发现「拿到地址却出不去」—— PDP 激活、地址/路由/网关 ARP 都正常，但运营商侧承载异常 |
 //!
 //! 两者都不能省：数据面 stall 时 ICMP 会失败，看起来像断网；而承载异常时
 //! 数据面计数器完全正常。只留一层会各自漏掉另一类故障。
@@ -217,9 +217,10 @@ impl DataGuard {
         let Some(dev) = net::detect_dev(cfg) else {
             return true;
         };
-        // probe = true：先发一个包再采样，否则「冻结」形态与空闲无法区分，
-        // 见 net::data_plane_stalled 对 A/B 两种形态的说明。
-        let Some(cur) = net::data_health(&dev, true) else {
+        // probe = true：先向第一个 IPv4 探测目标发一个包再采样，否则「冻结」
+        // 形态与空闲无法区分，见 net::data_plane_stalled 对 A/B 两种形态的说明。
+        let probe_target = net::probe_targets4(cfg).first().copied();
+        let Some(cur) = net::data_health(&dev, probe_target) else {
             // 读不到统计（网卡刚消失）：既不能判健康也不能判 stall，跳过
             return true;
         };
@@ -384,7 +385,7 @@ impl DataGuard {
         // 自愈后基线失效（计数器可能已被清零、网卡可能已改名），下一轮重新取基准。
         // probe = false：刚复位完不要立刻再发包，避免把恢复窗口内的正常静默
         // 误判成冻结。
-        self.last_health = net::detect_dev(cfg).and_then(|d| net::data_health(&d, false));
+        self.last_health = net::detect_dev(cfg).and_then(|d| net::data_health(&d, None));
     }
 }
 
@@ -477,7 +478,7 @@ impl NetGuard {
             return GuardAction::Continue;
         }
 
-        if net::check_connectivity4(dev) {
+        if net::check_connectivity4(cfg, dev) {
             if self.v4.last_ok == Some(false) {
                 infof!(format_args!("net_guard: IPv4 公网连通性已恢复"));
             }
@@ -550,7 +551,7 @@ impl NetGuard {
             return GuardAction::Continue;
         }
 
-        if net::check_connectivity6(dev) {
+        if net::check_connectivity6(cfg, dev) {
             if self.v6.last_ok == Some(false) {
                 infof!(format_args!("net_guard: IPv6 公网连通性已恢复"));
             }
@@ -589,7 +590,7 @@ impl NetGuard {
 
         // v6 独占故障**绝不重拨**：重拨会重建双栈，为修一个栈去断另一个栈
         // 是净亏。只有双栈同时异常才升级为重拨。
-        let v4_down_too = ns.ipv4.is_empty() || !net::check_connectivity4(dev);
+        let v4_down_too = ns.ipv4.is_empty() || !net::check_connectivity4(cfg, dev);
         if !v4_down_too {
             // 双栈重拨失败序列被「IPv4 已恢复」打断，不应把此前失败带到
             // 之后可能发生的新一轮双栈故障。

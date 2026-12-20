@@ -1,0 +1,65 @@
+#!/bin/sh
+# luci-app-fm350 —— 把旧版中国区默认值迁移为俄罗斯区默认值
+#
+# 为什么需要它：/etc/config/fm350 是 conffile（Makefile 用 INSTALL_CONF 安装）。
+# 包升级时，只要用户改过这个文件，包管理器就原样保留旧文件 —— APN、强制
+# DNS 与 NTP 服务器会一直停在上游的中国区默认值（ctnet、DNSPod / AliDNS、
+# 腾讯 / 阿里云 NTP），俄罗斯 SIM 因此拨不上号。
+#
+# 约定：uci-defaults 脚本以 exit 0 结束时会被系统自动删除，只执行一次。
+# 规则：只替换「与旧版出厂默认值逐字相同」的项，用户自己填过的值一律不动。
+# 新增的选项（net_check_targets4 / net_check_targets6）不在这里写入：
+# 缺省时后端使用自己的默认值。
+
+fail() {
+	logger -t fm350d "Не удалось обновить настройки по умолчанию. Повтор при следующей загрузке."
+	exit 1
+}
+
+# uci-defaults 完成后系统还会全局 commit。写入独立的 delta 目录，
+# 任何一步失败都不留下半套配置；已有未提交修改时留到下次启动再试。
+pending="$(uci -q changes fm350)" || fail
+[ -z "$pending" ] || fail
+delta="$(mktemp -d /tmp/fm350-defaults.XXXXXX)" || fail
+trap 'rm -f "$delta/fm350"; rmdir "$delta"' EXIT
+changed=0
+
+cur() {
+	uci -q get "fm350.main.$1"
+}
+
+# put <选项> <值>
+put() {
+	uci -q -t "$delta" set "fm350.main.$1=$2" || fail
+	changed=1
+}
+
+# APN：旧版 UCI 出厂值 ctnet、拨号页表单默认值 cmiot5g
+case "$(cur apn)" in
+	ctnet|cmiot5g)
+		put apn internet
+		;;
+esac
+
+# 强制 DNS：四项仍是旧出厂值才整体替换（改过任何一项即视为用户自定义）
+if [ "$(cur dns4_primary)" = 119.29.29.29 ] \
+	&& [ "$(cur dns4_secondary)" = 223.5.5.5 ] \
+	&& [ "$(cur dns6_primary)" = 2402:4e00:: ] \
+	&& [ "$(cur dns6_secondary)" = 2400:3200::1 ]; then
+	put dns4_primary 77.88.8.8
+	put dns4_secondary 77.88.8.1
+	put dns6_primary 2a02:6b8::feed:0ff
+	put dns6_secondary 2a02:6b8:0:1::feed:0ff
+fi
+
+# NTP 服务器
+if [ "$(cur ntp_servers)" = ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com ]; then
+	put ntp_servers ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com
+fi
+
+if [ "$changed" = 1 ]; then
+	uci -q -t "$delta" commit fm350 || fail
+	logger -t fm350d "Обновлены стандартные настройки российских операторов"
+fi
+
+exit 0

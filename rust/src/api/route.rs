@@ -622,11 +622,14 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
             }
         }
         "send" => {
-            let number = arg_str(payload, q, "destination").unwrap_or_default();
+            let raw_number = arg_str(payload, q, "destination").unwrap_or_default();
             let text = arg_str(payload, q, "message").unwrap_or_default();
-            if number.is_empty() || text.is_empty() {
+            if raw_number.is_empty() || text.is_empty() {
                 return err("Отсутствует номер получателя или текст SMS");
             }
+            // 归档、去重与前端用同一会话键。构造 PDU 时传入原号码，
+            // 避免去掉加号后误用俄罗斯国内拨号规则。
+            let number = crate::sms::pdu::conversation_number(&raw_number);
             // 重复提交保护：同一号码+正文 10s 内只接受一次（覆盖浏览器重试、
             // 用户连点、按钮置灰前的第三击）。返回明确错误而非静默吞掉。
             let dedup_key =
@@ -646,7 +649,7 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
             if let Some(e) = modem_absent(cfg) {
                 return err(&e);
             }
-            match crate::sms::send(at, cfg, &number, &text) {
+            match crate::sms::send(at, cfg, &raw_number, &text) {
                 Ok(r) => {
                     // 模组确认（+CMGS 回执）才归档；写盘失败不影响结论
                     crate::sms::archive::record_sent(&number, &text);
@@ -783,6 +786,7 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
             if number.is_empty() {
                 return err("Отсутствует параметр number");
             }
+            let number = crate::sms::pdu::conversation_number(&number);
             let all = payload
                 .get("all")
                 .and_then(|v| v.as_bool())
@@ -803,7 +807,9 @@ fn sms_action(at: &AtHandle, cfg: &Config, payload: &Json, q: &HashMap<String, S
                         .collect()
                 })
                 .unwrap_or_default();
-            let n = crate::sms::archive::drop(&number, &fps, all);
+            let Ok(n) = crate::sms::archive::drop(&number, &fps, all) else {
+                return err("Не удалось удалить записи из локального архива SMS");
+            };
             ok(serde_json::json!({ "dropped": if n == usize::MAX { -1 } else { n as i64 } }))
         }
         "" => err("Отсутствует параметр action"),
@@ -1008,9 +1014,13 @@ mod tests {
         assert_eq!(t["enabled"], Json::Bool(true));
         assert!(t["source"] == "ntp" || t["source"] == "device");
         let servers = t["servers"].as_array().expect("servers 应为数组");
-        assert!(servers.iter().any(|v| v == "ntp.tencent.com"));
+        assert!(servers.iter().any(|v| v == "ru.pool.ntp.org"));
+        assert!(servers.iter().any(|v| v == "ntp.msk-ix.ru"));
         assert!(servers.iter().any(|v| v == "time.cloudflare.com"));
-        assert!(servers.iter().any(|v| v == "ntp.aliyun.com"));
+        assert!(
+            !servers.iter().any(|v| v == "ntp.tencent.com"),
+            "默认列表不应再包含中国的 NTP 服务器"
+        );
 
         let off = Config {
             ntp_enable: false,
@@ -1247,6 +1257,62 @@ mod tests {
         let error = retry["error"].as_str().unwrap();
         assert!(error.contains("Повторный запрос"));
         assert!(!error.contains("отправлено"));
+    }
+
+    /// 同一联系人的不同写法（`8…` 与 `+7…`）是同一个收件号码：归一化必须发生在
+    /// 去重键、发送与归档之前，否则同一人会话分裂、重复提交保护也认不出来。
+    #[test]
+    fn sms_send_normalizes_destination_before_dedup() {
+        let at = AtHandle::new();
+        let cfg = Config {
+            at_port: "/dev/fm350-not-exist-sms-normalize".into(),
+            ..Default::default()
+        };
+        if crate::at::any_fm350_present(&cfg) {
+            return;
+        }
+        let first = dispatch(
+            &at,
+            &cfg,
+            &Method::Post,
+            "/api/sms",
+            &empty_q(),
+            &serde_json::json!({ "action": "send", "destination": "89161234567", "message": "normalize-test" }),
+        );
+        assert_eq!(first["ok"], false);
+        assert!(first["error"].as_str().unwrap().contains(&cfg.at_port));
+        // 不带 dedup_key：默认键由归一化后的号码 + 正文构成，`+7` 写法命中同一条
+        let again = dispatch(
+            &at,
+            &cfg,
+            &Method::Post,
+            "/api/sms",
+            &empty_q(),
+            &serde_json::json!({ "action": "send", "destination": "+79161234567", "message": "normalize-test" }),
+        );
+        assert_eq!(again["ok"], false);
+        let error = again["error"].as_str().unwrap();
+        assert!(error.contains("Повторный запрос"), "error={error}");
+        // 另一位联系人不受影响；号码非法时保持原样交给构造 PDU 的环节报错，
+        // 不在归一化处静默丢弃字符
+        let other = dispatch(
+            &at,
+            &cfg,
+            &Method::Post,
+            "/api/sms",
+            &empty_q(),
+            &serde_json::json!({ "action": "send", "destination": "89000000000", "message": "normalize-test" }),
+        );
+        assert!(other["error"].as_str().unwrap().contains(&cfg.at_port));
+        let bad = dispatch(
+            &at,
+            &cfg,
+            &Method::Post,
+            "/api/sms",
+            &empty_q(),
+            &serde_json::json!({ "action": "send", "destination": "8916abc4567", "message": "x" }),
+        );
+        assert_eq!(bad["ok"], false);
     }
 
     #[test]

@@ -51,7 +51,8 @@ pub use iface::{
 };
 pub use probe::{
     check_connectivity4, check_connectivity6, data_health, data_plane_stalled, detect_dev,
-    downlink_unbound, foreign_ifaces_on_dev, DataHealth,
+    downlink_unbound, foreign_ifaces_on_dev, parse_targets, probe_targets4, probe_targets6,
+    validate_target_list, DataHealth, DEFAULT_TARGETS_V4, DEFAULT_TARGETS_V6, MAX_TARGETS,
 };
 pub use shell::{failed, real, sh, uci, uci_batch, RunMode};
 pub use v6::{

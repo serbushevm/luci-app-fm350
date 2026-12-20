@@ -115,6 +115,9 @@ jobs:
         # 等价实现逐项对拍；改前端解析后必须跑一遍，避免界面显示错值。
         run: node scripts/test_network.js
 
+      - name: 俄罗斯默认值迁移回归测试
+        run: sh scripts/test_ru_defaults.sh
+
       - name: 随包脚本语法与可执行位
         # 可执行位是"最安静的失败"：init 脚本没有执行位时 rc.d 照样建链接，
         # procd 却起不来进程，日志里什么都没有。Makefile 用 INSTALL_BIN 会在

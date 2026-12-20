@@ -29,6 +29,8 @@ pub struct Config {
     pub at_port: String,
     pub baudrate: u32,
     pub at_timeout: u64,
+    /// 数据 APN 默认 internet。用户可按运营商与套餐选择专用 APN，
+    /// 由插件显式下发给模组（见 modem::pdp）。
     pub apn: String,
     pub username: String,
     pub password: String,
@@ -44,7 +46,7 @@ pub struct Config {
     ///
     /// 蜂窝网络下运营商 DNS 经常出现解析慢、劫持或跨网不可达；固定为公共
     /// DNS 后行为可预期。**只在拨号成功、接口已有地址后下发**，不影响
-    /// 未拨号时的空接口。
+    /// 未拨号时的空接口。默认值面向俄罗斯：Yandex DNS（境内 anycast）。
     pub dns_force: bool,
     /// IPv4 首选 DNS（`dns_force=1` 时必下发）。
     pub dns4_primary: String,
@@ -54,6 +56,15 @@ pub struct Config {
     pub dns6_primary: String,
     /// IPv6 备用 DNS。
     pub dns6_secondary: String,
+    /// 公网连通性探测目标（IPv4，逗号分隔的 IP 字面量，1-8 个）。
+    ///
+    /// `net_guard` 用它判断「真能出公网吗」：任一目标可达即判定该栈连通。
+    /// 目标必须是**从本地运营商网络稳定回应**的地址 —— 全部目标失联会触发
+    /// 重建接口乃至重拨，所以不能写死某一个国家的 anycast。默认一个俄罗斯
+    /// 境内 anycast 加一个全球 anycast，两者同时失联才可断定是本机链路问题。
+    pub net_check_targets4: String,
+    /// 公网连通性探测目标（IPv6，规则同 `net_check_targets4`）。
+    pub net_check_targets6: String,
     /// 已废弃（v1.0.3 起）：原为 netifd dhcpv6 的 extendprefix 选项。
     /// IPv6 已改为守护静态配置（RNDIS 通道无 RA/DHCPv6 可用），本字段仅保留
     /// 以兼容旧配置读取，后端不再消费。
@@ -148,7 +159,7 @@ impl Default for Config {
             at_port: "/dev/ttyUSB1".into(),
             baudrate: 115200,
             at_timeout: 10,
-            apn: "cmiot5g".into(),
+            apn: "internet".into(),
             username: String::new(),
             password: String::new(),
             auth: "none".into(),
@@ -160,10 +171,12 @@ impl Default for Config {
             metric: 30,
             ipv6: true,
             dns_force: true,
-            dns4_primary: "119.29.29.29".into(),
-            dns4_secondary: "223.5.5.5".into(),
-            dns6_primary: "2402:4e00::".into(),
-            dns6_secondary: "2400:3200::1".into(),
+            dns4_primary: "77.88.8.8".into(),
+            dns4_secondary: "77.88.8.1".into(),
+            dns6_primary: "2a02:6b8::feed:0ff".into(),
+            dns6_secondary: "2a02:6b8:0:1::feed:0ff".into(),
+            net_check_targets4: crate::net::probe::DEFAULT_TARGETS_V4.into(),
+            net_check_targets6: crate::net::probe::DEFAULT_TARGETS_V6.into(),
             extendprefix: true,
             auto_dial: true,
             route_guard: true,
@@ -274,6 +287,8 @@ pub fn load() -> Config {
         dns4_secondary: opt_str_keep_empty("dns4_secondary", &d.dns4_secondary),
         dns6_primary: opt_str_keep_empty("dns6_primary", &d.dns6_primary),
         dns6_secondary: opt_str_keep_empty("dns6_secondary", &d.dns6_secondary),
+        net_check_targets4: opt_str("net_check_targets4", &d.net_check_targets4),
+        net_check_targets6: opt_str("net_check_targets6", &d.net_check_targets6),
         extendprefix: opt_bool("extendprefix", d.extendprefix),
         auto_dial: opt_bool("auto_dial", d.auto_dial),
         route_guard: opt_bool("route_guard", d.route_guard),
@@ -429,6 +444,8 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
         "imei_write",
         "ipv6",
         "metric",
+        "net_check_targets4",
+        "net_check_targets6",
         "net_guard",
         "net_guard_rounds",
         "netmask",
@@ -486,6 +503,15 @@ fn validate_value(key: &str, val: &str) -> Result<(), String> {
             if !val.is_empty() && crate::addr::normalize_ipv6(val).is_none() =>
         {
             Err(format!("{} не является допустимым DNS-адресом: «{}»", key, val))
+        }
+        // 公网连通性探测目标：逗号分隔的 IP 字面量。它们会被拼进
+        // `ping -I <dev> <addr>`；这里只做校验，运行时
+        // `net::probe::parse_targets` 还会再解析成 IpAddr 并用其 Display 形态
+        // 拼命令，双重防注入。
+        "net_check_targets4" | "net_check_targets6" => {
+            let ipv4 = key.ends_with('4');
+            crate::net::probe::validate_target_list(val, ipv4)
+                .map_err(|e| format!("Недопустимый список адресов для проверки связи: {}", e))
         }
         // UCI 段名 / 网卡名：1-15 字节，仅字母数字与 `_-.`，且不得以 `-`
         // 开头（避免被 `ping -I` 之类当成选项）。
@@ -648,20 +674,32 @@ mod tests {
         assert!(c.ipv6 && c.auto_dial && c.route_guard);
         assert!(!c.imei_write);
 
-        // 强制 DNS 默认开启，且四条建议值必须与需求一致
+        // 默认值面向俄罗斯运营商：通用 APN `internet`，强制 DNS 默认开启且
+        // 四条建议值为 Yandex DNS
+        assert_eq!(c.apn, "internet");
         assert!(c.dns_force);
-        assert_eq!(c.dns4_primary, "119.29.29.29");
-        assert_eq!(c.dns4_secondary, "223.5.5.5");
-        assert_eq!(c.dns6_primary, "2402:4e00::");
-        assert_eq!(c.dns6_secondary, "2400:3200::1");
+        assert_eq!(c.dns4_primary, "77.88.8.8");
+        assert_eq!(c.dns4_secondary, "77.88.8.1");
+        assert_eq!(c.dns6_primary, "2a02:6b8::feed:0ff");
+        assert_eq!(c.dns6_secondary, "2a02:6b8:0:1::feed:0ff");
 
-        // 权威 NTP 默认开启且使用需求指定的三台服务器
+        // 权威 NTP 默认开启：俄罗斯 pool + MSK-IX，全球 anycast 作兜底
         assert!(c.ntp_enable);
         assert_eq!(
             c.ntp_servers,
-            "ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com"
+            "ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com"
         );
         assert_eq!(c.ntp_sync_interval, 1800);
+
+        // 公网连通性探测目标：俄罗斯 anycast + 全球 anycast，且必须能被
+        // 运行时解析成合法地址（否则 net_guard 会因无目标而永远判「断网」）
+        assert_eq!(c.net_check_targets4, "77.88.8.8,8.8.8.8");
+        assert_eq!(
+            c.net_check_targets6,
+            "2a02:6b8::feed:0ff,2001:4860:4860::8888"
+        );
+        assert_eq!(crate::net::probe::probe_targets4(&c).len(), 2);
+        assert_eq!(crate::net::probe::probe_targets6(&c).len(), 2);
     }
 
     #[test]
@@ -699,7 +737,7 @@ mod tests {
     fn ntp_config_validation_rejects_bad_values() {
         assert!(validate_value(
             "ntp_servers",
-            "ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com"
+            "ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com"
         )
         .is_ok());
         assert!(validate_value("ntp_servers", "").is_err());
@@ -736,10 +774,18 @@ mod tests {
             ("at_port", "usb-usb2-2-1:1.6"),
             ("sshfwd_lan_port", "2222"),
             ("sshfwd_fwd_port", "65535"),
-            ("dns4_primary", "119.29.29.29"),
+            ("dns4_primary", "77.88.8.8"),
             ("dns4_secondary", ""),
-            ("dns6_primary", "2402:4e00::"),
+            ("dns6_primary", "2a02:6b8::feed:0ff"),
             ("dns6_secondary", ""),
+            // 公网连通性探测目标：单个 / 多个 / 带空白 / IPv6 压缩写法
+            ("net_check_targets4", "77.88.8.8"),
+            ("net_check_targets4", " 77.88.8.8 , 8.8.8.8 ,1.1.1.1 "),
+            (
+                "net_check_targets6",
+                "2a02:6b8::feed:0ff,2001:4860:4860::8888",
+            ),
+            ("net_check_targets6", "2606:4700:4700::1111"),
             ("iface", "fm350"),
             ("iface", "fm350_5g"),
             ("iface_v6", ""),
@@ -751,7 +797,8 @@ mod tests {
             ("gateway", "10.8.217.1"),
             ("netmask", ""),
             ("netmask", "255.255.255.0"),
-            ("apn", "cmiot5g"),
+            ("apn", "internet"),
+            ("apn", "internet.yota"),
             ("apn", "internet.iot"),
             ("apn", ""),
             ("pdp_type", "IPV4V6"),
@@ -769,7 +816,7 @@ mod tests {
             ("ntp_enable", "1"),
             (
                 "ntp_servers",
-                "ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com",
+                "ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com",
             ),
             ("ntp_sync_interval", "60"),
             ("ntp_sync_interval", "86400"),
@@ -807,7 +854,15 @@ mod tests {
             ("sshfwd_lan_port", "0"),
             ("sshfwd_lan_port", "70000"),
             ("dns4_primary", "1.1.1.1;reboot"),
-            ("dns6_primary", "2402:4e00::;reboot"),
+            ("dns6_primary", "2a02:6b8::feed:0ff;reboot"),
+            // 探测目标会拼进 `ping -I <dev> <addr>`：只认 IP 字面量
+            ("net_check_targets4", "77.88.8.8;reboot"),
+            ("net_check_targets4", "77.88.8.8 -c 100"),
+            ("net_check_targets4", "2001:4860:4860::8888"),
+            ("net_check_targets4", "dns.example.org"),
+            ("net_check_targets4", "77.88.8.8,"),
+            ("net_check_targets6", "77.88.8.8"),
+            ("net_check_targets6", "not-v6"),
             // APN / 鉴权字段会被包进 AT 引号，必须挡住闭合引号与换行
             ("apn", "cmnet\"\r\nAT+CGACT=0,1"),
             ("apn", "cmnet\nAT+CFUN=0"),
@@ -825,6 +880,32 @@ mod tests {
         ] {
             assert!(validate_value(k, v).is_err(), "{}={:?} 必须被拒绝", k, v);
         }
+    }
+
+    /// 公网连通性探测目标列表：空表、重复项、超过 8 项都必须在入口拦下。
+    ///
+    /// 空表尤其危险：运行时若真的一个目标都没有，`net_guard` 会把每一轮都
+    /// 判成「断网」，进而重建接口、重拨。重复项则只是噪音。
+    #[test]
+    fn probe_target_lists_reject_empty_duplicate_and_oversized() {
+        for v in ["", "   ", "77.88.8.8,77.88.8.8"] {
+            assert!(
+                validate_value("net_check_targets4", v).is_err(),
+                "{v:?} 必须被拒"
+            );
+        }
+        assert!(validate_value("net_check_targets6", "").is_err());
+        assert!(validate_value("net_check_targets6", "::1,0:0:0:0:0:0:0:1").is_err());
+        let eight: Vec<String> = (1..=8).map(|i| format!("10.0.0.{i}")).collect();
+        let nine: Vec<String> = (1..=9).map(|i| format!("10.0.0.{i}")).collect();
+        assert!(validate_value("net_check_targets4", &eight.join(",")).is_ok());
+        assert!(
+            validate_value("net_check_targets4", &nine.join(",")).is_err(),
+            "超过 8 个目标必须被拒"
+        );
+        // 错误信息要指出是哪一项不合法
+        let err = validate_value("net_check_targets4", "77.88.8.8,999.1.1.1").unwrap_err();
+        assert!(err.contains("999.1.1.1"), "err={err}");
     }
 
     #[test]

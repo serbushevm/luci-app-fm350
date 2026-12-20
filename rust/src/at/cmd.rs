@@ -87,21 +87,19 @@ pub fn set_sim_slot(slot: u32) -> String {
 
 /// 写短信中心号码。
 ///
-/// `145` = 国际号码（带 `+` 或 `86` 前缀），`161` = 国内号码。
+/// 国际号码用 `145` 并统一补上 `+`，国内号码用 `161`。判定与收件号码同一
+/// 规则（`sms::pdu::parse_address`）：带 `+`，或俄罗斯拨号计划的
+/// `7XXXXXXXXXX` / `8XXXXXXXXXX` / `9XXXXXXXXX` 写法。
 pub fn set_sms_center(number: &str) -> String {
-    let international = number.starts_with('+') || number.starts_with("86");
-    let normalized = if number.starts_with('+') {
-        number.to_string()
-    } else if number.starts_with("86") {
-        format!("+{}", number)
-    } else {
-        number.to_string()
-    };
-    format!(
-        r#"AT+CSCA="{}",{}"#,
-        normalized,
-        if international { 145 } else { 161 }
-    )
+    match crate::sms::pdu::parse_address(number) {
+        Ok(addr) if addr.international => {
+            format!(r#"AT+CSCA="+{}",145"#, addr.digits)
+        }
+        Ok(addr) => format!(r#"AT+CSCA="{}",161"#, addr.digits),
+        // 非法号码原样拼入、按国内格式下发：由模组拒绝（与旧行为一致，
+        // 调用方 `modem::set_sms_center` 另有入口校验）。
+        Err(_) => format!(r#"AT+CSCA="{}",161"#, number),
+    }
 }
 
 // ---------------------------------------------------------------- 信号与注册
@@ -451,18 +449,29 @@ mod tests {
 
     #[test]
     fn sms_center_normalizes_number_format() {
+        // 国际号码：带 `+`，或俄罗斯拨号计划的 7… / 8… 写法（统一补上 `+`）
+        assert_eq!(
+            set_sms_center("+79000000000"),
+            r#"AT+CSCA="+79000000000",145"#
+        );
+        assert_eq!(
+            set_sms_center("79000000000"),
+            r#"AT+CSCA="+79000000000",145"#
+        );
+        assert_eq!(
+            set_sms_center("89000000000"),
+            r#"AT+CSCA="+79000000000",145"#
+        );
         assert_eq!(
             set_sms_center("+8613800100500"),
             r#"AT+CSCA="+8613800100500",145"#
         );
-        assert_eq!(
-            set_sms_center("8613800100500"),
-            r#"AT+CSCA="+8613800100500",145"#
-        );
+        // 国内 / 短号码
         assert_eq!(
             set_sms_center("13800100500"),
             r#"AT+CSCA="13800100500",161"#
         );
+        assert_eq!(set_sms_center("900"), r#"AT+CSCA="900",161"#);
     }
 
     #[test]

@@ -139,13 +139,13 @@ return L.view.extend({
 		 * 才读，不给每个会话都拉一遍。任何写操作（发送 / 删除 / 清空归档）之后
 		 * 必须 invalidateArchive()，否则界面会拿着过期的归档继续渲染。
 		 */
-		var archiveMsgs = {};
+		var archiveMsgs = Object.create(null);
 
 		function invalidateArchive(number) {
 			if (number) {
 				delete archiveMsgs[normalizeNumber(number)];
 			} else {
-				archiveMsgs = {};
+				archiveMsgs = Object.create(null);
 			}
 		}
 
@@ -233,7 +233,7 @@ return L.view.extend({
 					Mt5700.warning('Введите корректный номер телефона (5–19 цифр)');
 					return;
 				}
-				selectContact(num);
+				selectContact(normalizeNumber(num));
 			});
 			/* 仅用于移动端把「新短信」弹窗排成与其余短信弹窗一致的底部面板 */
 			if (promptMask && promptMask.classList) {
@@ -335,8 +335,9 @@ return L.view.extend({
 			hintBox.classList.toggle('is-empty', !text);
 			hintBox.classList.toggle('is-error', tooLong);
 			msgInput.setAttribute('aria-invalid', tooLong ? 'true' : 'false');
-			msgInput.disabled = !hasTarget || sendingSms;
-			msgInput.placeholder = hasTarget ? 'Сообщение…' : 'Выберите контакт…';
+			var canReply = hasTarget && Parse.isValidPhoneNumber(state.selectedContact);
+			msgInput.disabled = !canReply || sendingSms;
+			msgInput.placeholder = !hasTarget ? 'Выберите контакт…' : (canReply ? 'Сообщение…' : 'Ответ недоступен');
 			sendBtn.disabled = msgInput.disabled || !text || tooLong;
 			sendBtn.setAttribute('aria-disabled', sendBtn.disabled ? 'true' : 'false');
 		}
@@ -364,7 +365,7 @@ return L.view.extend({
 		/* ================= 渲染 ================= */
 
 		function normalizeNumber(n) {
-			return Parse.normalizePhoneNumber(n);
+			return Parse.smsConversationNumber(n);
 		}
 
 		function autoGrow() {
@@ -999,7 +1000,7 @@ return L.view.extend({
 
 		function buildContacts(list) {
 			list = mergeConcatenated(list);
-			var map = {};
+			var map = Object.create(null);
 			var i;
 			for (i = 0; i < list.length; i++) {
 				var msg = list[i];
@@ -1055,7 +1056,7 @@ return L.view.extend({
 				list2.push({
 					number: an,
 					lastMessage: arch[i].lastContent || '',
-					lastTime: '',
+					lastTime: arch[i].last_time || '',
 					messages: [],
 					archivedOnly: true
 				});
@@ -1156,12 +1157,14 @@ return L.view.extend({
 			var label = sendBtn.textContent;
 			sendBtn.textContent = 'Отправка…';
 
+			/* 会话键保留不能从数字还原的国际前缀，发送、去重和归档共用。 */
+			var destination = normalizeNumber(target);
 			AtWs.client.sms('send', {
-				destination: target,
+				destination: destination,
 				message: content,
 				/* 重复提交保护键：同一号码 + 同一正文在后端 10s 窗口内只接受一次，
 				 * 覆盖浏览器重试、用户连点、按钮还没来得及置灰这几种情况 */
-				dedup_key: target + '|' + content
+				dedup_key: destination + '|' + content
 			}).then(function (res) {
 				if (!res.success) {
 					throw new Error(String(res.error || 'Ошибка отправки'));
@@ -1208,7 +1211,7 @@ return L.view.extend({
 			if (!msgs || !msgs.length) {
 				return Promise.resolve(0);
 			}
-			var byNumber = {};
+			var byNumber = Object.create(null);
 			msgs.forEach(function (m) {
 				if (!m.number) {
 					return;
@@ -1256,21 +1259,22 @@ return L.view.extend({
 			});
 		}
 
-		/* 删除整个会话的归档文件；number 为空且 all=true 时清空全部 */
-		function dropArchiveConversation(number, all) {
-			return AtWs.client.sms('store_drop', {
-				number: number || '',
-				all: !!all
-			}).then(function (res) {
-				if (!res.success) {
-					Mt5700.error(String(res.error || 'Ошибка удаления'));
-				} else {
-					Mt5700.success(all ? 'Локальный архив очищен' : 'Локальный архив этого диалога удалён');
-				}
-				return refreshAll();
-			}).catch(function () {
-				Mt5700.error('Ошибка удаления');
+		/* store_drop 的 all 只作用于一个号码；清空时逐一删除已列出的会话。 */
+		function dropArchiveConversations(numbers) {
+			var chain = Promise.resolve();
+			numbers.forEach(function (number) {
+				chain = chain.then(function () {
+					return AtWs.client.sms('store_drop', { number: number, all: true });
+				}).then(function (res) {
+					if (!res.success) throw new Error(res.error || 'Ошибка удаления');
+					invalidateArchive(number);
+				});
 			});
+			return chain.then(function () {
+				Mt5700.success(numbers.length === 1 ? 'Локальный архив этого диалога удалён' : 'Локальный архив очищен');
+			}).catch(function (err) {
+				Mt5700.error(String(err.message || 'Ошибка удаления'));
+			}).then(refreshAll);
 		}
 
 		/* 短信弹窗脚手架（本页四处弹窗共用）：建 mask/box、写标题、挂到 body、
@@ -1371,7 +1375,7 @@ return L.view.extend({
 						var label = c.number || 'Неизвестный номер';
 						left.appendChild(smsEl('strong', {}, label));
 						left.appendChild(smsEl('span', { 'class': 'mt5700-hint' },
-							(c.count || 0) + ' SMS · ' + AtWs.formatFlow(c.bytes)
+							(c.count || 0) + ' SMS · ' + AtWs.formatFlow(c.total_bytes || c.bytes || 0)
 							+ (c.lastContent ? ' · ' + c.lastContent : '')));
 						row.appendChild(left);
 
@@ -1383,7 +1387,8 @@ return L.view.extend({
 						}, 'ghost');
 						var delBtn = Mt5700.button('Удалить', function () {
 							Mt5700.confirm('Удалить локальный архив диалога «' + label + '»?', function () {
-								dropArchiveConversation(c.number, false);
+								modal.close();
+								dropArchiveConversations([c.number]);
 							}, 'Удалить');
 						}, 'danger');
 						right.appendChild(viewBtn);
@@ -1399,7 +1404,8 @@ return L.view.extend({
 				actions.appendChild(Mt5700.ghostButton('Закрыть', modal.close));
 				var purgeBtn = Mt5700.dangerButton('Очистить весь архив', function () {
 					Mt5700.confirm('Очистить весь локальный архив?', function () {
-						dropArchiveConversation('', true);
+						modal.close();
+						dropArchiveConversations(list.map(function (c) { return c.number; }));
 					});
 				});
 				actions.appendChild(purgeBtn);

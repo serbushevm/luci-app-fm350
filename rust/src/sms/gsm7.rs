@@ -11,7 +11,7 @@
 ///
 /// 注意 0x00–0x0F 段含 `£ ¥ è é` 等符号，位置与 ASCII 不同 —— 直接按 ASCII
 /// 查表会把 `@` 之后的字符整体错位，这是 PDU 解析最常见的错字来源。
-const GSM7_BASIC: &str = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
+const GSM7_BASIC: &str = "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\x1bÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑÜ§¿abcdefghijklmnopqrstuvwxyzäöñüà";
 
 /// 7-bit 解包：8 位字节流 → septet 序列。
 ///
@@ -106,6 +106,9 @@ pub fn string_to_gsm7(text: &str) -> Option<Vec<u8>> {
     let basic: Vec<char> = GSM7_BASIC.chars().collect();
     let mut out = Vec::new();
     for c in text.chars() {
+        if c == '\x1b' {
+            return None; // 0x1B 是扩展表前缀，不能单独表示 ESC
+        }
         if let Some(p) = basic.iter().position(|x| *x == c) {
             out.push(p as u8);
             continue;
@@ -153,15 +156,16 @@ mod tests {
 
     #[test]
     fn basic_table_covers_every_defined_slot() {
-        // 3GPP TS 23.038 定义了 127 个字符：0x1F 保留未定义，其余 0x00-0x7F
-        // 全部有定义。表里少一个字符，后面所有 septet 的映射都会错位。
-        assert_eq!(GSM7_BASIC.chars().count(), 127);
+        // 0x1B 占一个位置，否则其后的每个字符都会错位。
+        assert_eq!(GSM7_BASIC.chars().count(), 128);
+        assert_eq!(gsm7_to_string(&[0x1c, 0x1f, 0x20, 0x7f]), "ÆÉ à");
+        assert!(string_to_gsm7("\x1b").is_none());
     }
 
     #[test]
     fn ascii_text_roundtrips() {
         let septets = string_to_gsm7("Hello").unwrap();
-        assert_eq!(septets.len(), 5);
+        assert_eq!(pack7(&septets), [0xc8, 0x32, 0x9b, 0xfd, 0x06]);
         assert_eq!(gsm7_to_string(&septets), "Hello");
     }
 

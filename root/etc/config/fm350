@@ -3,7 +3,8 @@ config main 'main'
 	option at_port '/dev/ttyUSB1'
 	option baudrate '115200'
 	option at_timeout '10'
-	option apn 'ctnet'
+	# 数据 APN 默认 internet。请按 SIM 套餐选择运营商提供的 APN 和认证参数。
+	option apn 'internet'
 	option username ''
 	option password ''
 	option auth 'none'
@@ -18,10 +19,11 @@ config main 'main'
 	# 覆盖模组（运营商）上报的 DNS；peerdns=0 由插件自动下发。
 	# 置 0 可恢复旧行为：沿用 AT+GTDNS / AT+CGCONTRDP 上报的 DNS。
 	option dns_force '1'
-	option dns4_primary '119.29.29.29'
-	option dns4_secondary '223.5.5.5'
-	option dns6_primary '2402:4e00::'
-	option dns6_secondary '2400:3200::1'
+	# 默认 Yandex DNS（俄罗斯境内 anycast）
+	option dns4_primary '77.88.8.8'
+	option dns4_secondary '77.88.8.1'
+	option dns6_primary '2a02:6b8::feed:0ff'
+	option dns6_secondary '2a02:6b8:0:1::feed:0ff'
 	# IPv6 获取方式：dhcpv6（odhcp6c + extendprefix 前缀委派，默认）/
 	# ra（内核收 RA）/ static（模组侧地址静态 /128）/ off（不托管）
 	option v6_mode 'dhcpv6'
@@ -30,12 +32,17 @@ config main 'main'
 	option extendprefix '1'
 	option auto_dial '1'
 	option route_guard '1'
-	# 公网连通性保活：IPv4/IPv6 各自独立探测公网可达性（ICMP 到公共 DNS，
-	# 绑定数据网卡），连续 net_guard_rounds 轮失败才按栈恢复；
-	# v6 单独故障绝不重拨，不误杀正常栈
+	# 公网连通性保活：IPv4/IPv6 各自独立探测公网可达性（绑定数据网卡向下方
+	# 探测目标发 ICMP；全部无应答时再用 DNS 查询兜底），连续 net_guard_rounds
+	# 轮失败才按栈恢复；v6 单独故障绝不重拨，不误杀正常栈
 	option net_guard '1'
 	# 连续失败门槛：net_guard 恢复与拨号失败后的 UCI 地址净化共用；净化后自动重拨退避 300 秒
 	option net_guard_rounds '3'
+	# 探测目标：逗号分隔的 IP 字面量，每个地址族 1-8 个，任一可达即判定连通。
+	# 必须是从本运营商网络稳定回应的地址 —— 全部失联会触发重建接口乃至重拨。
+	# 默认俄罗斯 anycast（Yandex DNS）+ 全球 anycast。
+	option net_check_targets4 '77.88.8.8,8.8.8.8'
+	option net_check_targets6 '2a02:6b8::feed:0ff,2001:4860:4860::8888'
 	# 模组侧 RNDIS 未绑定（TX 增长、RX 恒 0）时的自愈策略：
 	# auto（默认）先抑制主机侧无效自愈 unbound_fallback_secs 秒，等配套固件
 	#   atproxy 2.3.0 在模组内部完成绑定；超时仍无下行帧则自动恢复主机侧自愈
@@ -63,5 +70,6 @@ config main 'main'
 # 权威 NTP 时间同步：独立后台 task，按周期校准时钟偏移；短信发件时间、
 # 事件与任务时间戳均以此为准。未同步/失败时如实回退设备时钟。
 option ntp_enable '1'
-option ntp_servers 'ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com'
+# 默认：俄罗斯 pool、MSK-IX，全球 anycast 兜底。
+option ntp_servers 'ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com'
 option ntp_sync_interval '1800'

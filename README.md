@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/LianXia233/luci-app-fm350/actions/workflows/ci.yml/badge.svg)](https://github.com/LianXia233/luci-app-fm350/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LianXia233/luci-app-fm350?style=flat-square&logo=github)](https://github.com/LianXia233/luci-app-fm350/releases)
-[![Version](https://img.shields.io/badge/version-1.2.0--r22-0ea5e9.svg?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0--r40-0ea5e9.svg?style=flat-square)](CHANGELOG.md)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%2B-0099e5.svg?style=flat-square&logo=openwrt)](https://openwrt.org/)
 [![ImmortalWrt](https://img.shields.io/badge/ImmortalWrt-24.x%20%7C%2025.x-ff6600.svg?style=flat-square)](https://immortalwrt.org/)
 [![Rust](https://img.shields.io/badge/Backend-Rust%202021%20%2B%20Tokio-dea584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
@@ -33,7 +33,9 @@
 
 | 版本 | 关键更新 |
 | :--- | :--- |
-| **1.2.0-r22** | 时间展示默认北京时间（`Asia/Shanghai`），系统时区优先；`/api/time` 暴露时区与本地时间字段 |
+| **1.2.0-r40** | 修复国际短信收件地址、GSM-7 与旧会话归档，纠正运营商 APN、LTE 频段和马加丹时区，5G 预设增加 n79，公网探测并行等待，迁移失败后可重试 |
+| **1.2.0-r39** | **本分支的默认值与参考表改为俄罗斯口径**：APN 默认 `internet`，强制 DNS 默认 Yandex DNS，NTP 默认 `ru.pool.ntp.org` / `ntp.msk-ix.ru`，时区默认莫斯科时间；公网连通性探测目标可配置并增加 DNS 兜底；补齐俄罗斯运营商名、B7 / B20 频段识别、俄罗斯频段预设；SMS 支持字母数字发件人与 `+7` / `8` 号码归一化；升级时自动迁移旧版中国区默认值 |
+| **1.2.0-r22** | 时间展示默认北京时间（`Asia/Shanghai`），系统时区优先；`/api/time` 暴露时区与本地时间字段（r39 起默认时区改为莫斯科时间） |
 | **1.2.0-r21** | 新增独立权威 NTP/时间同步模块；Release CI 增加 OpenWrt SDK 持久缓存与签名密钥清理保护 |
 | **1.2.0-r20** | 全站移动端适配与 `mobile.css` 修订层；补充项目维护规范 `AGENTS.md` |
 | **1.2.0-r19** | 无模组自动待机，LuCI/rpcd 快速失败不拖死路由与 Web 管理界面 |
@@ -336,7 +338,7 @@ IMEI / 设备识别码维护（默认锁定，需二次确认后方可写入）�
 - **原生 LuCI JS 前端**：基于 `view/form` 与统一 `fm350/api.js` RPC 层，样式集中在独立 CSS 与主题修订层（含移动端 `mobile.css`），不使用已废弃的 Lua 页面与控制器。
 - **严格串口独占持有**：持久持有 + `TIOCEXCL` / 排他 `flock`，辅以进程级 `/proc/*/fd` 扫描，独占状态真实可观测；AT 命令经优先级队列串行调度。
 - **本地回环 RPC**：经 `/usr/share/rpcd/ucode/fm350.uc` 薄代理调用 `127.0.0.1:8766` 的 newline-JSON RPC，仅监听回环地址，不对外暴露端口；无独立 HTTP 守护进程。
-- **独立权威时间源**：内置 NTP v4 后台任务，不占用 AT 口；展示默认北京时间并优先系统时区。
+- **独立权威时间源**：内置 NTP v4 后台任务，不占用 AT 口；展示默认莫斯科时间并优先系统时区。
 - **规范配置管理**：统一纳入 OpenWrt 原生 UCI 体系（`/etc/config/fm350`，section `main`），写入前整批校验、原子落盘。
 
 ## 功能特性清单
@@ -346,11 +348,11 @@ IMEI / 设备识别码维护（默认锁定，需二次确认后方可写入）�
 | 模组识别 | 厂商、型号、固件版本、IMEI、序列号 (SN)、IMSI、ICCID、USB 模式、SIM 卡槽状态、短信中心 (SMSC) |
 | 网络状态 | 注册状态、运营商名称与代号、接入制式 (NR/LTE)、RSRP / RSRQ / SINR、频段 / PCI / ARFCN / TAC / 小区 ID、载波聚合 (CA) |
 | 温控监测 | 5G 基带核心温度 (`md_5g`)、SoC 峰值温度、全量 23 路独立硬件传感器明细（读数为 0 视为未装配，不计入活跃列表） |
-| 蜂窝拨号 | APN 配置、PDP 协议 (IPv4/IPv6/IPv4v6)、CID、认证协议、状态侦测、实时 IPv4/IPv6 地址与 DNS 提取；拨号成功后按配置强制下发公共 DNS（默认 119.29.29.29 / 223.5.5.5 / 2402:4e00:: / 2400:3200::1） |
+| 蜂窝拨号 | APN 配置、PDP 协议 (IPv4/IPv6/IPv4v6)、CID、认证协议、状态侦测、实时 IPv4/IPv6 地址与 DNS 提取；拨号成功后按配置强制下发公共 DNS（默认 77.88.8.8 / 77.88.8.1 / 2a02:6b8::feed:0ff / 2a02:6b8:0:1::feed:0ff） |
 | 路由守护 | 自动维护 `fm350` / `fm350v6` 接口与默认路由：`gateway_mode=auto` 推导并实测 ARP 网关成功则用 `/24 + gateway`，否则回退 `/32 + onlink`；IPv6 支持 `dhcpv6`（默认）/ `ra` / `static` / `off`，双栈独立巡检与自愈，支持 Metric 微调 |
 | 锁网锁频 | `AT+GTACT` 频段与制式锁定、`AT+EMMCHLCK` 物理小区 (PCI) 锁定、指定网络搜索优先级 |
 | 短信中心 | 规范 PDU 编解码（中文 UCS2、英文 GSM 7-bit 自动适配）、会话式列表与搜索筛选、批量删除、存储容量查询、发件本地归档；单条上限 GSM-7 160 字符 / UCS2 70 字，超限在发送前拒绝；接收侧支持长短信拼接 |
-| 权威时间同步 | 独立 NTP v4 客户端（默认 `ntp.tencent.com`、`time.cloudflare.com`、`ntp.aliyun.com`），周期校准并可手动同步；失败保留上次偏移并如实标注回退设备时钟；展示默认北京时间、系统时区优先 |
+| 权威时间同步 | 独立 NTP v4 客户端（默认 `ru.pool.ntp.org`、`ntp.msk-ix.ru`、`time.cloudflare.com`），周期校准并可手动同步；失败保留上次偏移并如实标注回退设备时钟；展示默认莫斯科时间、系统时区优先 |
 | 硬件控制 | 软件重启模组、飞行模式与在线模式切换、实体双 SIM 卡槽软件倒换、USB 复合模式调整 |
 | IMEI 管理 | 串号读取、出厂原始数据镜像备份、受控安全写入（15 位格式校验与双重确认锁，Luhn 仅提示） |
 | 交互终端 | 网页端内置交互式 AT 透传终端，安全半双工通信，拦截越权破坏性指令 |
@@ -415,7 +417,7 @@ SIGNAL = 0.40 x SINR_norm + 0.35 x RSRP_norm + 0.25 x RSRQ_norm
 | 网络与锁频 | `/cgi-bin/luci/admin/modem/fm350/network` | 邻区扫描、频段锁定、小区/PCI 锁定、制式选择 |
 | 短信 | `/cgi-bin/luci/admin/modem/fm350/sms` | 会话式短信收发、搜索筛选、归档与存储清理 |
 | AT 终端 | `/cgi-bin/luci/admin/modem/fm350/at` | 交互式命令行，内置危险指令拦截 |
-| 服务设置 | `/cgi-bin/luci/admin/modem/fm350/settings` | 守护参数、接口与 DNS、IPv6、NTP 时间同步、串口重新探测、IMEI 权限控制 |
+| 服务设置 | `/cgi-bin/luci/admin/modem/fm350/settings` | 守护参数、接口与网关、连通性探测目标、强制 DNS、IPv6、NTP 时间同步、串口重新探测、IMEI 权限控制 |
 
 ### 仓库目录结构
 
@@ -626,7 +628,7 @@ session、uci 等全部 ubus 调用就堵多久（表现为整个 Web 界面瘫�
 | 能力 | 实现 |
 | :--- | :--- |
 | 协议 | NTP v4 客户端（RFC 5905）：48 字节 UDP 请求，按 `T1/T2/T3/T4` 计算时钟偏移与往返时延 |
-| 默认服务器 | `ntp.tencent.com`、`time.cloudflare.com`、`ntp.aliyun.com`，按顺序回退，最多 8 个，支持 `host` / `IP` / `host:port` |
+| 默认服务器 | `ru.pool.ntp.org`、`ntp.msk-ix.ru`、`time.cloudflare.com`，按顺序回退，最多 8 个，支持 `host` / `IP` / `host:port` |
 | 同步周期 | 默认 1800 秒（30 分钟），允许 60-86400 秒；daemon 启动后立即同步一次，随后按周期校准，可手动立即同步 |
 | 报文校验 | 拒绝短包、错误 mode/version、`LI=3`、`stratum 0`（KoD）/大于 15、originate 不回显、零时间戳、负往返时延与超大偏差 |
 | 失败语义 | 从未同步或同步失败时 `source="device"`、`synced=false`，如实回退设备时钟；曾成功后保留上次偏移量，失败只记 `lastError`，超过两个周期标 `stale` |
@@ -643,9 +645,9 @@ session、uci 等全部 ubus 调用就堵多久（表现为整个 Web 界面瘫�
 
 ### 展示时区规则
 
-1. **默认北京时间**：插件默认按 `Asia/Shanghai`（UTC+8）展示时间。
-2. **系统时区优先**：后端读取系统 `system.@system[0].zonename` / `timezone`；配置了非 UTC 时区（如 `Asia/Tokyo`、`America/New_York`）时优先使用系统时区并标注「系统时区」。
-3. **未配置或出厂默认 UTC**：视作未设置，回退北京时间并标注「默认北京时间」。
+1. **默认莫斯科时间**：插件默认按 `Europe/Moscow`（UTC+3）展示时间。
+2. **系统时区优先**：后端读取系统 `system.@system[0].zonename` / `timezone`；配置了非 UTC 时区（如 `Asia/Tokyo`、`America/New_York`）时优先使用系统时区并标注「系统时区」。俄罗斯各时区的固定偏移由内置表给出（不依赖 `zoneinfo` 数据库）；表外的固定偏移时区先解析系统 POSIX `timezone` 串，带夏令时的时区才交给 libc。
+3. **未配置或出厂默认 UTC**：视作未设置，回退莫斯科时间并标注「默认」（界面显示「Московское время (по умолчанию)」）。
 4. 前端优先使用 `Intl.DateTimeFormat` 按 IANA 时区格式化（支持夏令时），旧浏览器或非 IANA POSIX TZ 串按后端 `utcOffsetMinutes` 兜底；后端 `now_local_string()` 与短信归档时间遵循同一时区规则。
 
 ---
@@ -681,7 +683,7 @@ session、uci 等全部 ubus 调用就堵多久（表现为整个 Web 界面瘫�
 | `at_port` | `/dev/ttyUSB1` | AT 串口节点（必须绝对路径） |
 | `baudrate` | `115200` | 串口波特率 |
 | `at_timeout` | `10` | 单条 AT 指令交互超时（秒） |
-| `apn` | `ctnet` | 蜂窝接入点名称 (APN)，仅允许字母、数字与 `.` `-` `_`，最长 100 |
+| `apn` | `internet` | 蜂窝接入点名称 (APN)，仅允许字母、数字与 `.` `-` `_`，最长 100。默认 `internet`。МТС 用 `internet.mts.ru`，Билайн 手机套餐用 `internet.beeline.ru`、USB 调制解调器套餐用 `home.beeline.ru`，Yota 用 `internet.yota`，虚拟运营商与 IoT-SIM 用运营商给的 APN |
 | `pdp_type` | `IPV4V6` | PDP 协议：`IP` / `IPV4` / `IPV6` / `IPV4V6`（页面提供 `IP` / `IPV6` / `IPV4V6`；`PPP` / `NONIP` 仅供手工配置） |
 | `cid` | `1` | 激活的 PDP Context ID |
 | `auth` | `none` | 认证协议：`none` / `pap` / `chap` / `both` |
@@ -693,10 +695,10 @@ session、uci 等全部 ubus 调用就堵多久（表现为整个 Web 界面瘫�
 | `metric` | `30` | 默认路由跃点优先级 |
 | `ipv6` | `1` | 是否创建并接管 IPv6 子接口 |
 | `dns_force` | `1` | 拨号成功后是否强制下发固定公共 DNS（覆盖 `AT+GTDNS` / `AT+CGCONTRDP` 上报的运营商 DNS），并自动写入 `peerdns=0` |
-| `dns4_primary` | `119.29.29.29` | 强制 DNS 的 IPv4 首选服务器（须为合法 IPv4，留空跳过） |
-| `dns4_secondary` | `223.5.5.5` | 强制 DNS 的 IPv4 备用服务器（须为合法 IPv4，留空跳过） |
-| `dns6_primary` | `2402:4e00::` | 强制 DNS 的 IPv6 首选服务器（须为合法 IPv6；`ipv6=0` 或 `v6_mode=off` 时不下发） |
-| `dns6_secondary` | `2400:3200::1` | 强制 DNS 的 IPv6 备用服务器（须为合法 IPv6；`ipv6=0` 或 `v6_mode=off` 时不下发） |
+| `dns4_primary` | `77.88.8.8` | 强制 DNS 的 IPv4 首选服务器（须为合法 IPv4，留空跳过）；默认 Yandex DNS |
+| `dns4_secondary` | `77.88.8.1` | 强制 DNS 的 IPv4 备用服务器（须为合法 IPv4，留空跳过） |
+| `dns6_primary` | `2a02:6b8::feed:0ff` | 强制 DNS 的 IPv6 首选服务器（须为合法 IPv6；`ipv6=0` 或 `v6_mode=off` 时不下发） |
+| `dns6_secondary` | `2a02:6b8:0:1::feed:0ff` | 强制 DNS 的 IPv6 备用服务器（须为合法 IPv6；`ipv6=0` 或 `v6_mode=off` 时不下发） |
 | `extendprefix` | `1` | **插件侧已废弃（1.0.3 起）**，后端不消费此字段；`v6_mode=dhcpv6` 时插件会自动在 `fm350v6` 接口上写入 `extendprefix=1` |
 | `auto_dial` | `1` | 服务启动后自动拨号 |
 | `route_guard` | `1` | 默认路由自愈守护 |
@@ -705,7 +707,9 @@ session、uci 等全部 ubus 调用就堵多久（表现为整个 Web 界面瘫�
 | `netmask` | （空） | 子网掩码，留空由网关模式决定（有网关 `/24`，无网关 `/32`）；手工填写须为连续掩码（如 `255.255.255.0`） |
 | `data_guard` | `1` | 数据面健康巡检与分级自愈（USB 端点复位 → 网卡复位 → 重拨 → 重启模组） |
 | `data_guard_rounds` | `3` | 连续多少轮判定数据面无进展才触发自愈（最小 1） |
-| `net_guard` | `1` | 公网连通性保活：IPv4/IPv6 各自独立向公共 DNS 发 ICMP（绑定数据网卡），「模组侧有地址」不等于「真正可用」；连续多轮失败才按栈恢复，v6 单独故障绝不重拨 |
+| `net_guard` | `1` | 公网连通性保活：IPv4/IPv6 各自独立向配置的探测目标发 ICMP（绑定数据网卡；全部无应答时再用 DNS 查询兜底），「模组侧有地址」不等于「真正可用」；连续多轮失败才按栈恢复，v6 单独故障绝不重拨 |
+| `net_check_targets4` | `77.88.8.8,8.8.8.8` | IPv4 探测目标：逗号分隔的 IP 字面量，1-8 个，任一可达即判定连通。全部目标失联会触发重建接口乃至重拨，因此须填写从本运营商网络稳定回应的地址（1.2.0-r39）；默认俄罗斯 anycast + 全球 anycast |
+| `net_check_targets6` | `2a02:6b8::feed:0ff,2001:4860:4860::8888` | IPv6 探测目标，规则同 `net_check_targets4`（1.2.0-r39） |
 | `net_guard_rounds` | `3` | 连续多少轮连通性探测失败才触发该栈恢复动作（每栈冷却 300 s）；同一门槛也用于连续拨号失败/第 2 级重拨失败后的会话地址净化，净化后自动拨号退避 300 s |
 | `unbound_policy` | `auto` | 模组侧 RNDIS 未绑定时的自愈策略（1.2.0-r5）：`auto` 先抑制 `unbound_fallback_secs` 秒等配套固件内部绑定、超时自动回落主机侧自愈（**未刷配套固件不会永久躺平**）；`assisted` 已刷配套固件、持续抑制；`legacy` 明确未刷配套固件、从不抑制。三种策略下 IPv6 维护都按未绑定形态抑制 |
 | `unbound_fallback_secs` | `600` | `auto` 策略等待配套固件自动绑定的秒数（30-3600）；超时自动恢复主机侧分级自愈并告警 |
@@ -716,7 +720,7 @@ session、uci 等全部 ubus 调用就堵多久（表现为整个 Web 界面瘫�
 | `v6_refresh_interval` | `1800` | IPv6 接口定时校验周期（秒），按需重新应用模组侧地址；`0` 关闭定时刷新，失效兜底仍保留 |
 | `api_port` | `8766` | 本地 RPC 监听端口（仅 127.0.0.1，newline-JSON） |
 | `ntp_enable` | `1` | 是否启用独立 NTP 时间同步；关闭后业务时间如实回退设备时钟 |
-| `ntp_servers` | `ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com` | 逗号分隔的 NTP 服务器列表（1-8 个，按顺序尝试，支持域名/IP/`host:port`） |
+| `ntp_servers` | `ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com` | 逗号分隔的 NTP 服务器列表（1-8 个，按顺序尝试，支持域名/IP/`host:port`） |
 | `ntp_sync_interval` | `1800` | NTP 同步周期（秒，60-86400）；启动后立即同步一次，之后按周期校准 |
 | `sshfwd_enable` | `0` | 模组 SSH 转发开关：经 ADB 把模组内 dropbear 映射到 LAN，默认关闭 |
 | `sshfwd_lan_port` | `2222` | SSH 转发在路由器侧的监听端口（1-65535） |
@@ -778,7 +782,7 @@ fm350d sshfwd              # 查看 SSH 转发状态快照
 fm350d modexec adb "id"    # 经 ADB/SSH 通道向模组下发 shell 命令
 fm350d sshbootstrap        # 经 ADB 向模组 dropbear 注入公钥
 fm350d config              # 输出当前配置 JSON
-fm350d set apn ctnet       # 写入单个配置项（走统一校验）
+fm350d set apn internet    # 写入单个配置项（走统一校验）
 ```
 
 所有带参子命令都做严格校验：缺少参数或取值非法时直接以退出码 2 结束并打印用法，不再静默取默认值（`sim` / `cfun` / `usbmode` 尤其如此）。CLI 优先把命令经 `127.0.0.1:8766` newline-JSON RPC 转发给守护进程，GET 读超时 15 s、POST 写超时 60-85 s；rpcd 侧读类超时 12 s、写类 90 s。短信发送为单条 PDU：GSM-7 最多 160 字符、中文/UCS2 最多 70 字，超限在发送前报错拒绝而不截断。NTP 状态与手动同步可在服务设置页操作，或直接调用 `/api/time`、`/api/time/sync`。
@@ -860,8 +864,8 @@ FM350_PREBUILT_BIN="$PWD/rust/target/aarch64-unknown-linux-musl/release/fm350d" 
 - [ ] **串口独占**：`ls -l /proc/$(pgrep -f 'fm350d daemon')/fd | grep ttyUSB` 确认句柄常驻；`fm350d ports` 中 `stats.other_pids` 为空。
 - [ ] **仪表盘**：首屏 8 张卡片数据完整，综合评分形如 `63.1 / 100`。
 - [ ] **温度与传感器**：基带实测温度正常，传感器明细展开全部有效读数通道（共 23 路，读数为 0 的按「未装配」跳过），无 `[object Object]` 或异常值。
-- [ ] **拨号连通**：拨号后 IPv4 地址呈现，路由表生成有效默认路由（`gateway_mode=auto` 时优先经实测网关；回退模式为 `onlink` 设备路由），`ping -I <蜂窝 IP> 223.5.5.5` 连通正常。
-- [ ] **NTP 与时间展示**：服务设置页「时间同步（NTP）」显示当前时间、时区来源、服务器、偏差、往返与最近同步；默认时区显示为北京时间，系统设置非 UTC 时区时显示为系统时区；手动同步能成功更新状态。
+- [ ] **拨号连通**：拨号后 IPv4 地址呈现，路由表生成有效默认路由（`gateway_mode=auto` 时优先经实测网关；回退模式为 `onlink` 设备路由），`ping -I <蜂窝 IP> 77.88.8.8` 连通正常。
+- [ ] **NTP 与时间展示**：服务设置页「时间同步（NTP）」显示当前时间、时区来源、服务器、偏差、往返与最近同步；默认时区显示为莫斯科时间，系统设置非 UTC 时区时显示为系统时区；手动同步能成功更新状态。
 - [ ] **无模组快路径**：拔掉或断电模组后访问状态/设置页仍能快速返回，无模组待机标记存在，LuCI 与系统路由不被后端拖死。
 - [ ] **移动端适配**：窄屏（≤767px）下设置、拨号、网络、AT、短信页面无横向溢出，按钮与输入框可正常触控。
 
@@ -996,7 +1000,7 @@ FM350_PREBUILT_BIN="$PWD/rust/target/aarch64-unknown-linux-musl/release/fm350d" 
 | 配置生效 | 逐请求重读（2 秒热缓存） | 重启守护进程生效 | Web 端调整立即生效，无需重启断网 |
 | AT 通信节拍 | 优先级队列 + 强制最小 30 ms 下发间隔 | 无限制全速串行下发 | 防止高频并发导致模组基带队列假死或丢指令 |
 | 系统路由 | netifd + 网关/ARP 实测 + 动态巡检自愈 | 依赖 netifd 单次下发 | 解决 RNDIS 无网关或 `/32` 直连导致的数据面异常 |
-| 时间源 | 独立 NTP v4 任务 + 设备时钟回退 | 只信模组/浏览器时间 | 时间可校准、失败可解释；展示默认北京时间且系统时区优先 |
+| 时间源 | 独立 NTP v4 任务 + 设备时钟回退 | 只信模组/浏览器时间 | 时间可校准、失败可解释；展示默认莫斯科时间且系统时区优先 |
 
 ---
 

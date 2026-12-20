@@ -17,7 +17,7 @@
 //!   （单调时钟），不得走本模块 —— NTP 校时会跳变，拿墙上时间算耗时会误判。
 //! * NTP 失败**不清空**上一次成功的偏移量：设备时钟仍然错，保留上次校准值
 //!   通常远好于直接退回原始错误时间；状态里用 `stale` 提示超过两个周期。
-//! * **展示时区**默认北京时间（`Asia/Shanghai` / UTC+8），若系统配置了非 UTC
+//! * **展示时区**默认莫斯科时间（`Europe/Moscow` / UTC+3），若系统配置了非 UTC
 //!   时区（`system.@system[0].zonename` / `timezone`）则优先使用系统时区；
 //!   展示只格式化后端权威 epoch，不依赖浏览器或进程自身时区。
 //!
@@ -48,8 +48,10 @@ const NTP_UNIX_OFFSET: f64 = 2_208_988_800.0;
 const NTP_PORT: u16 = 123;
 /// 单次 NTP 查询（DNS + 收发）的单地址超时。
 const QUERY_TIMEOUT: Duration = Duration::from_secs(4);
-/// 默认 NTP 服务器列表（逗号分隔，按顺序尝试）。
-pub const DEFAULT_SERVERS: &str = "ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com";
+/// 默认 NTP 服务器列表（逗号分隔，按顺序尝试）：俄罗斯 pool、MSK-IX 公共
+/// 服务器，最后是全球 anycast 兜底。原默认值里的腾讯 / 阿里云 NTP 面向
+/// 中国大陆网络，从俄罗斯访问要绕到境外节点且未必可用。
+pub const DEFAULT_SERVERS: &str = "ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com";
 /// 同步周期允许范围（秒）。
 pub const MIN_SYNC_INTERVAL: u64 = 60;
 pub const MAX_SYNC_INTERVAL: u64 = 86_400;
@@ -57,10 +59,11 @@ pub const MAX_SYNC_INTERVAL: u64 = 86_400;
 const MAX_SERVERS: usize = 8;
 /// 合理偏差上限：设备时钟从 1970 起算到当前约 56 年，放宽到 100 年。
 const MAX_OFFSET_SECS: f64 = 100.0 * 365.0 * 86_400.0;
-/// 插件默认展示时区（北京时间）。
-pub const DEFAULT_TIMEZONE: &str = "Asia/Shanghai";
-/// 北京时间固定 UTC 偏移（分钟）。
-pub const DEFAULT_UTC_OFFSET_MINUTES: i32 = 8 * 60;
+/// 插件默认展示时区（莫斯科时间）。OpenWrt 出厂未配置时区（UTC）时用它：
+/// 俄罗斯全境不使用夏令时，首都时区是最稳妥的缺省值。
+pub const DEFAULT_TIMEZONE: &str = "Europe/Moscow";
+/// 莫斯科时间固定 UTC 偏移（分钟）。
+pub const DEFAULT_UTC_OFFSET_MINUTES: i32 = 3 * 60;
 /// 系统时区配置读取缓存：时区修改不频繁，避免每次状态轮询都 fork `uci`。
 const TIMEZONE_CACHE_TTL: Duration = Duration::from_secs(5);
 
@@ -163,7 +166,7 @@ pub fn is_synced() -> bool {
 
 /// 当前权威本地时间，格式 `YYYY-MM-DD HH:MM:SS`。
 ///
-/// 默认按北京时间（UTC+8）展示；系统配置了非 UTC 时区时优先系统时区。
+/// 默认按莫斯科时间（UTC+3）展示；系统配置了非 UTC 时区时优先系统时区。
 pub fn now_local_string() -> String {
     let now = now_ms();
     let tz = current_timezone();
@@ -176,9 +179,9 @@ pub fn now_local_string() -> String {
 /// 解析出的展示时区。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct TimezoneInfo {
-    /// IANA 时区名或系统 POSIX TZ 串（默认 `Asia/Shanghai`）。
+    /// IANA 时区名或系统 POSIX TZ 串（默认 `Europe/Moscow`）。
     pub name: String,
-    /// `system` 表示来自系统配置，`default` 表示插件默认北京时间。
+    /// `system` 表示来自系统配置，`default` 表示插件默认莫斯科时间。
     pub source: &'static str,
     /// 固定偏移（分钟）；带夏令时的系统时区为 `None`，按 libc 本地时区计算。
     pub fixed_offset_minutes: Option<i32>,
@@ -279,22 +282,49 @@ fn is_utc_zone(name: &str) -> bool {
     )
 }
 
+/// 已知「固定偏移、无夏令时」的 IANA 时区 → UTC 偏移（分钟）。
+///
+/// 刻意不依赖 `zoneinfo` 数据库：OpenWrt 默认不装 `zoneinfo-*`，libc 的
+/// `localtime_r` 在 procd 服务里又拿不到 `TZ`，只会返回 UTC。俄罗斯自 2014
+/// 年起全境常年使用固定偏移，按 MSK+n 逐一列出即可覆盖（萨哈林为 MSK+8）；
+/// 带夏令时的时区仍交给 POSIX TZ 串或 libc。
 fn fixed_zone_offset(name: &str) -> Option<i32> {
-    match name {
+    Some(match name {
+        // 俄罗斯：MSK-1 … MSK+9
+        "Europe/Kaliningrad" => 2 * 60,
+        "Europe/Moscow" | "Europe/Volgograd" | "Europe/Kirov" | "Europe/Simferopol" => 3 * 60,
+        "Europe/Astrakhan" | "Europe/Saratov" | "Europe/Ulyanovsk" | "Europe/Samara" => 4 * 60,
+        "Asia/Yekaterinburg" => 5 * 60,
+        "Asia/Omsk" => 6 * 60,
+        "Asia/Krasnoyarsk" | "Asia/Novosibirsk" | "Asia/Barnaul" | "Asia/Tomsk"
+        | "Asia/Novokuznetsk" => 7 * 60,
+        "Asia/Irkutsk" => 8 * 60,
+        "Asia/Chita" | "Asia/Yakutsk" | "Asia/Khandyga" => 9 * 60,
+        "Asia/Vladivostok" | "Asia/Ust-Nera" => 10 * 60,
+        "Asia/Magadan" | "Asia/Sakhalin" | "Asia/Srednekolymsk" => 11 * 60,
+        "Asia/Kamchatka" | "Asia/Anadyr" => 12 * 60,
+        // 东亚固定偏移时区（兼容保留）
         "Asia/Shanghai" | "Asia/Chongqing" | "Asia/Harbin" | "Asia/Hong_Kong" | "Asia/Macau"
-        | "Asia/Taipei" | "Asia/Singapore" | "PRC" => Some(DEFAULT_UTC_OFFSET_MINUTES),
-        "Asia/Tokyo" | "Asia/Seoul" => Some(9 * 60),
-        _ => None,
-    }
+        | "Asia/Taipei" | "Asia/Singapore" | "PRC" => 8 * 60,
+        "Asia/Tokyo" | "Asia/Seoul" => 9 * 60,
+        _ => return None,
+    })
 }
 
-/// 纯函数：按「系统时区优先，否则默认北京时间」解析时区。
+/// 纯函数：按「系统时区优先，否则默认莫斯科时间」解析时区。
 fn resolve_timezone_parts(zone: Option<&str>, posix: Option<&str>) -> TimezoneInfo {
     let zone = zone.map(str::trim).filter(|s| !s.is_empty());
     let posix = posix.map(str::trim).filter(|s| !s.is_empty());
     if let Some(z) = zone {
         if !is_utc_zone(z) {
-            let fixed = fixed_zone_offset(z).or_else(|| parse_posix_fixed_offset(z));
+            // 依次：内置固定偏移表 → 系统的 POSIX TZ 串 → 把 IANA 名本身当
+            // POSIX 串解析。POSIX 串必须排在 libc 前面：procd 服务没有 `TZ`，
+            // 未装 zoneinfo 的设备上 `localtime_r` 只会返回 UTC，而 OpenWrt
+            // 设置 IANA 时区名时总是同时写入 `timezone`（如 Europe/Moscow ↔
+            // MSK-3）。两者都解不出固定偏移（带夏令时）才交给 libc。
+            let fixed = fixed_zone_offset(z)
+                .or_else(|| posix.and_then(parse_posix_fixed_offset))
+                .or_else(|| parse_posix_fixed_offset(z));
             return TimezoneInfo {
                 name: z.to_string(),
                 source: "system",
@@ -909,8 +939,13 @@ mod tests {
     #[test]
     fn server_list_validation() {
         assert_eq!(parse_servers(" a.com , b.com ,, "), vec!["a.com", "b.com"]);
+        // 默认列表：俄罗斯 pool + MSK-IX + 全球兜底，不再包含中国的 NTP 服务器
+        assert_eq!(
+            DEFAULT_SERVERS,
+            "ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com"
+        );
         assert!(validate_servers(DEFAULT_SERVERS).is_ok());
-        assert!(validate_servers("ntp.tencent.com,time.cloudflare.com,ntp.aliyun.com").is_ok());
+        assert!(validate_servers("ru.pool.ntp.org,ntp.msk-ix.ru,time.cloudflare.com").is_ok());
         assert!(validate_servers("192.0.2.1:123").is_ok());
         assert!(validate_servers("[2001:db8::1]:123").is_ok());
         assert!(validate_servers("").is_err());
@@ -924,8 +959,8 @@ mod tests {
             .join(",");
         assert!(validate_servers(&too_many).is_err());
         assert_eq!(
-            split_server("ntp.aliyun.com").unwrap(),
-            ("ntp.aliyun.com".into(), 123)
+            split_server("ntp.msk-ix.ru").unwrap(),
+            ("ntp.msk-ix.ru".into(), 123)
         );
         assert_eq!(
             split_server("127.0.0.1:12345").unwrap(),
@@ -934,16 +969,49 @@ mod tests {
     }
 
     #[test]
-    fn timezone_defaults_to_beijing_and_system_takes_priority() {
+    fn timezone_defaults_to_moscow_and_system_takes_priority() {
         let def = resolve_timezone_parts(None, None);
         assert_eq!(def.name, DEFAULT_TIMEZONE);
+        assert_eq!(def.name, "Europe/Moscow");
         assert_eq!(def.source, "default");
-        assert_eq!(def.fixed_offset_minutes, Some(480));
+        assert_eq!(def.fixed_offset_minutes, Some(180));
 
+        // OpenWrt 出厂的 UTC 不算「用户配置了时区」：仍按默认莫斯科时间展示
         let utc = resolve_timezone_parts(Some("UTC"), Some("UTC0"));
         assert_eq!(utc.name, DEFAULT_TIMEZONE);
         assert_eq!(utc.source, "default");
+        assert_eq!(utc.fixed_offset_minutes, Some(180));
 
+        // 俄罗斯各时区：只需 IANA 名就能得到固定偏移，不依赖 zoneinfo / TZ
+        for (zone, off) in [
+            ("Europe/Kaliningrad", 120),
+            ("Europe/Moscow", 180),
+            ("Europe/Samara", 240),
+            ("Asia/Yekaterinburg", 300),
+            ("Asia/Omsk", 360),
+            ("Asia/Novosibirsk", 420),
+            ("Asia/Irkutsk", 480),
+            ("Asia/Yakutsk", 540),
+            ("Asia/Vladivostok", 600),
+            ("Asia/Magadan", 660),
+            ("Asia/Sakhalin", 660),
+            ("Asia/Kamchatka", 720),
+        ] {
+            let tz = resolve_timezone_parts(Some(zone), Some(""));
+            assert_eq!(tz.name, zone);
+            assert_eq!(tz.source, "system");
+            assert_eq!(tz.fixed_offset_minutes, Some(off), "{zone}");
+        }
+
+        // 表里没有的固定偏移时区：用系统的 POSIX TZ 串，而不是回落到 libc
+        let by_posix = resolve_timezone_parts(Some("Asia/Bangkok"), Some("ICT-7"));
+        assert_eq!(by_posix.name, "Asia/Bangkok");
+        assert_eq!(by_posix.fixed_offset_minutes, Some(420));
+        // 新版 tzdata 的尖括号写法同样认得
+        let bracketed = resolve_timezone_parts(Some("Asia/Bangkok"), Some("<+07>-7"));
+        assert_eq!(bracketed.fixed_offset_minutes, Some(420));
+
+        // 原有行为保持：东亚固定偏移时区照旧；带夏令时的交给 libc
         let cn = resolve_timezone_parts(Some("Asia/Shanghai"), Some("CST-8"));
         assert_eq!(cn.name, "Asia/Shanghai");
         assert_eq!(cn.source, "system");
