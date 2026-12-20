@@ -6,7 +6,7 @@
 
 [![CI](https://github.com/LianXia233/luci-app-fm350/actions/workflows/ci.yml/badge.svg)](https://github.com/LianXia233/luci-app-fm350/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/LianXia233/luci-app-fm350?style=flat-square&logo=github)](https://github.com/LianXia233/luci-app-fm350/releases)
-[![Version](https://img.shields.io/badge/version-1.2.0--r41-0ea5e9.svg?style=flat-square)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.0--r42-0ea5e9.svg?style=flat-square)](CHANGELOG.md)
 [![OpenWrt](https://img.shields.io/badge/OpenWrt-24.10%2B-0099e5.svg?style=flat-square&logo=openwrt)](https://openwrt.org/)
 [![ImmortalWrt](https://img.shields.io/badge/ImmortalWrt-24.x%20%7C%2025.x-ff6600.svg?style=flat-square)](https://immortalwrt.org/)
 [![Rust](https://img.shields.io/badge/Backend-Rust%202021%20%2B%20Tokio-dea584.svg?style=flat-square&logo=rust)](https://www.rust-lang.org/)
@@ -33,6 +33,7 @@
 
 | 版本 | 关键更新 |
 | :--- | :--- |
+| **1.2.0-r42** | 发布时精确校验 tag，最终 apk 用固定公钥校验签名与文件内容 |
 | **1.2.0-r41** | **本分支的 Release 包改为面向 Raspberry Pi 5**（`aarch64_cortex-a76`，apk 取自 OpenWrt 25.12.7、ipk 取自 OpenWrt 24.10.8）；构建时校验包架构，apk 未被 SDK 逐包签名时用固定密钥补签；修复按 tag 名解析发布版本 |
 | **1.2.0-r40** | 修复国际短信收件地址、GSM-7 与旧会话归档，纠正运营商 APN、LTE 频段和马加丹时区，5G 预设增加 n79，公网探测并行等待，迁移失败后可重试 |
 | **1.2.0-r39** | **本分支的默认值与参考表改为俄罗斯口径**：APN 默认 `internet`，强制 DNS 默认 Yandex DNS，NTP 默认 `ru.pool.ntp.org` / `ntp.msk-ix.ru`，时区默认莫斯科时间；公网连通性探测目标可配置并增加 DNS 兜底；补齐俄罗斯运营商名、B7 / B20 频段识别、俄罗斯频段预设；SMS 支持字母数字发件人与 `+7` / `8` 号码归一化；升级时自动迁移旧版中国区默认值 |
@@ -46,7 +47,7 @@
 
 ## 目录
 
-- [Релиз 1.2.0-r41 для Raspberry Pi 5](#релиз-120-r41-для-raspberry-pi-5)
+- [Релиз для Raspberry Pi 5](#релиз-для-raspberry-pi-5)
 - [快速开始](#快速开始)
 - [修改版固件（推荐搭配）](#修改版固件推荐搭配)
 - [界面预览](#界面预览)
@@ -65,18 +66,18 @@
 - [深度踩坑与技术避坑指北](#深度踩坑与技术避坑指北)
 - [架构设计取舍与考量](#架构设计取舍与考量)
 
-## Релиз 1.2.0-r41 для Raspberry Pi 5
+## Релиз для Raspberry Pi 5
 
 Форк `serbushevm/luci-app-fm350` собирает пакеты для Raspberry Pi 5. Цель OpenWrt — `bcm27xx/bcm2712`, архитектура пакета — `aarch64_cortex-a76`.
 
 | Стабильный SDK OpenWrt | Менеджер пакетов | Файл в Release `v1.2.0` |
 | :--- | :--- | :--- |
-| [25.12.7](https://downloads.openwrt.org/releases/25.12.7/targets/bcm27xx/bcm2712/) | `apk` | `luci-app-fm350-1.2.0-r41.apk` |
-| [24.10.8](https://downloads.openwrt.org/releases/24.10.8/targets/bcm27xx/bcm2712/) | `opkg` | `luci-app-fm350_1.2.0-r41_aarch64_cortex-a76.ipk` |
+| [25.12.7](https://downloads.openwrt.org/releases/25.12.7/targets/bcm27xx/bcm2712/) | `apk` | `luci-app-fm350-1.2.0-r42.apk` |
+| [24.10.8](https://downloads.openwrt.org/releases/24.10.8/targets/bcm27xx/bcm2712/) | `opkg` | `luci-app-fm350_1.2.0-r42_aarch64_cortex-a76.ipk` |
 
 Прежний `.apk` для `mediatek/filogic` имеет архитектуру `aarch64_cortex-a53`, поэтому менеджер пакетов на Raspberry Pi 5 его отклонит. Зависимости `kmod-usb-net-rndis` и `kmod-usb-serial-option` есть в официальных репозиториях для Pi 5 в обеих версиях. Для другой платы нужно подобрать оба SDK и согласованно изменить `FM350_TARGET`, `FM350_SUBTARGET`, `FM350_ARCH`, `FM350_SDK_APK` и `FM350_SDK_IPK`.
 
-Сборка проверяет, что оба пакета находятся в `bin/packages/aarch64_cortex-a76/`, и сверяет архитектуру, имя и версию в метаданных `.apk`. SDK OpenWrt 25.12 подписывает индекс репозитория. Пакет `.apk` скрипт подписывает отдельно, если подписи ещё нет. После подписи скрипт сверяет её с публичным ключом и проверяет, что содержимое пакета осталось прежним.
+Сборка проверяет, что оба пакета находятся в `bin/packages/aarch64_cortex-a76/`, и сверяет архитектуру, имя и версию в метаданных `.apk`. SDK OpenWrt 25.12 подписывает индекс репозитория. Скрипт доподписывает APK при отсутствии подписи и сверяет метаданные и структуру блоков до и после подписи. Для каждого готового APK команда `apk verify` проверяет подпись с фиксированным публичным ключом и контрольные суммы файлов.
 
 ### Первый выпуск в форке
 
@@ -89,16 +90,16 @@
    ```
 
 2. В настройках Actions форка создайте секрет репозитория `FM350_APK_SIGNING_KEY` и вставьте в него полное содержимое `key.pem`, включая строки `BEGIN` и `END`. Секреты исходного репозитория при форке не копируются. В коммит добавьте только публичный ключ. Сборка остановится, если секрет отсутствует или полученный из него публичный ключ отличается от файла в репозитории. [Создание секрета в GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-a-repository)
-3. После отправки коммита с изменениями r41 и публичным ключом запустите **Actions → Build Release → Run workflow** из основной ветки форка. Оставьте поле `version` пустым, чтобы workflow взял `1.2.0` из `PKG_VERSION` и опубликовал Release `v1.2.0`. Другой способ запуска — отправить тег `v1.2.0`, указывающий на этот коммит. При запуске по тегу workflow сверяет его версию с `PKG_VERSION`. [Ручной запуск workflow в GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+3. После отправки коммита с публичным ключом запустите **Actions → Build Release → Run workflow** из основной ветки форка. Оставьте поле `version` пустым, чтобы workflow взял `1.2.0` из `PKG_VERSION` и опубликовал Release `v1.2.0`. Другой способ запуска — отправить тег `v1.2.0`, указывающий на этот коммит. Имя тега должно точно совпадать с `v<PKG_VERSION>`. [Ручной запуск workflow в GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 После успешной сборки скачайте пакет и `SHA256SUMS` из Releases форка. Для установки `.apk` возьмите `openwrt-sdk-build.pem` из того же выпуска и выполните на Pi 5 в каталоге со скачанными файлами. Пока ключ форка остаётся прежним, для следующих выпусков повторный импорт не нужен.
 
 ```sh
 cp openwrt-sdk-build.pem /etc/apk/keys/fm350-package-signing.pem
-apk add --no-cache ./luci-app-fm350-1.2.0-r41.apk
+apk add --no-cache ./luci-app-fm350-1.2.0-r42.apk
 ```
 
-Для OpenWrt 24.10 выполните `opkg install ./luci-app-fm350_1.2.0-r41_aarch64_cortex-a76.ipk`.
+Для OpenWrt 24.10 выполните `opkg install ./luci-app-fm350_1.2.0-r42_aarch64_cortex-a76.ipk`.
 
 ### Статус проверки r41
 
@@ -903,7 +904,7 @@ FM350_PREBUILT_BIN="$PWD/rust/target/aarch64-unknown-linux-musl/release/fm350d" 
 - **`ci.yml`**（推送 / PR / 手动）：静态门禁检查 LF 行尾、JSON 元数据、LuCI JS 语法（`vm.compileFunction`）、前端解析回归 `scripts/test_network.js`、随包脚本语法与 `100755` 可执行位、Makefile/CHANGELOG 版本一致性、IMEI 安全不变式；随后运行 `cargo fmt --check`、`clippy --all-targets -D warnings`、331 项 Rust 单元测试，并以 `aarch64-unknown-linux-musl` + sysroot `rust-lld` 做发布档交叉编译（OpenWrt SDK 不参与编译）。
 - **`release.yml`**（`v*` tag 或 `workflow_dispatch`）：解析并校验版本与 CHANGELOG（tag 的版本号必须与 `PKG_VERSION` 一致）；以 Rust 工具链 + `rust-lld` 交叉编译 `fm350d` 一次，再由 OpenWrt 25.12.7 与 24.10.8 两个 SDK（目标 `bcm27xx/bcm2712`，Raspberry Pi 5）分别打包 `apk` / `ipk`（`FM350_PREBUILT_BIN` 传入，SDK 只打包安装）。脚本断言包落在 `bin/packages/aarch64_cortex-a76/` 下，且 apk 元数据里的架构、名称、版本与期望一致。
 - **SDK 持久缓存**：以两份 SDK `sha256sums` 对应 archive 行的联合哈希作为动态 key，通过 `actions/cache/restore@v6` / `save@v6` 缓存 `~/.cache/fm350/sdk`；命中时跳过下载解压与 feeds update/install，大幅减少重复编译耗时；保存缓存前硬性断言不含 `private-key.pem` / `key-build*`。两份 SDK 取自稳定版，补丁版本不变时 key 保持不变，缓存可跨发版复用。
-- **apk 固定签名密钥**：私钥存于 GitHub Actions Secret `FM350_APK_SIGNING_KEY`，公钥为仓库 `keys/fm350-package-signing.pem`；`build-release.sh` 在编译前把固定私钥注入 SDK，使其跳过自动密钥生成。构建时会校验 Secret 私钥派生的公钥与仓库公钥逐字节一致，不一致即失败。OpenWrt 25.12 只用这把密钥签包索引、不逐包签名，所以脚本在打包后用 SDK 自带的 `apk` 读取并校验产物的包签名：未签名就用 `apk adbsign` 以固定密钥补签，被别的密钥签过则直接失败，最后以固定公钥复核签名。`adbsign` 出错时也可能以 0 退出（只打印错误行），甚至留下一个只剩元数据的残包，而残包照样签得出有效签名，所以退出码和签名校验都不足以判定成功：脚本还要求补签后的包内容与补签前相比只多出签名块。设备只需导入一次 `openwrt-sdk-build.pem`，后续升级无需重复导入。
+- **apk 固定签名密钥**：私钥存于 GitHub Actions Secret `FM350_APK_SIGNING_KEY`，公钥为仓库 `keys/fm350-package-signing.pem`。构建时校验私钥派生的公钥与仓库公钥一致。OpenWrt 25.12 用这把密钥签包索引，脚本用 `apk adbsign` 为未签名的产物补签。补签前后对比元数据和数据块布局，避免 `adbsign` 返回 0 却丢失数据块。最终 apk 均须通过 `apk verify`，用固定公钥校验签名并验证文件内容。设备只需导入一次 `openwrt-sdk-build.pem`。
 - **同 Release 内旧版本包自动清理**：发布前执行 `scripts/clean-release-assets.sh` 删除同 Release 内其它版本的 `.apk` / `.ipk`。`gh release upload --clobber` 只能覆盖**同名**文件，而包名带版本号，`PKG_RELEASE` 递增后旧包会与新包并存，下载时容易装到旧版本。清理只动本项目的包，`SHA256SUMS` 与 SDK 公钥保留。
 
 ## 部署验证与验收清单

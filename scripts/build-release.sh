@@ -29,10 +29,9 @@
 # private-key.pem 不存在时才生成新密钥，这里在编译前把固定私钥放进 SDK，
 # SDK 便不会重新生成。但 SDK 未必逐包签名：OpenWrt 25.12 只用这把密钥签
 # 包索引，逐包签名（CONFIG_SIGN_EACH_PACKAGE）是 main 才有的。设备安装本地
-# .apk 时校验的正是包自身的签名，所以打包之后还要检查产物：已用固定密钥
-# 签名则放行，未签名则用 SDK 自带的 apk adbsign 补签，被别的密钥签过则失败；
-# 补签后一律以固定公钥校验签名，并确认除了签名块之外包的内容没有变化，
-# 任何一条不满足就不发布。
+# .apk 时校验的正是包自身的签名，所以打包后用 SDK 自带的 apk adbsign
+# 为未签名的包补签，并对比签名前后 adbdump 的元数据和数据块布局。
+# 无论是否补签，最终产物都用 apk verify 和固定公钥验证签名及文件内容。
 #
 # 本脚本按 POSIX/Linux 取向编写，只在 Linux 上运行（CI 使用 ubuntu-latest）。
 #
@@ -44,7 +43,7 @@
 #      gzip 流，每段独立压缩、偏移由索引表记录；按格式手工解析会跟着
 #      apk-tools 版本漂移。.pkgdir 是 make 自己的中间产物，与打包器格式无关。
 #      apk 的架构、版本与签名同样不手工解析，交给 SDK 自带的 apk
-#      （adbdump / adbsign）读取和校验。
+#      （adbdump / adbsign / verify）读取和校验。
 #   3. 断言"进包的文本文件与 git 源码逐字节一致"。这一条同时覆盖三种事故：
 #      构建期间有人加了压缩步骤、行尾被 CRLF 污染、某个文件根本没被打进包。
 #
@@ -80,12 +79,15 @@ sdk_cache_root="${cache_root}/sdk"
 signing_priv=""
 derived_pub=""
 active_sdk_dir=""
-# 只放固定公钥的信任目录，以及 SDK 自带的 apk：供 apk_sig_fixed 校验产物签名
-trust_dir="${work_dir}/apk-trust-keys"
+# 每次构建创建只含固定公钥的信任目录。
+trust_dir=""
 apk_bin=""
 
 cleanup_secrets() {
 	rm -f "${signing_priv:-}" "${derived_pub:-}" 2>/dev/null || true
+	if [ -n "${trust_dir}" ]; then
+		rm -rf -- "${trust_dir}" 2>/dev/null || true
+	fi
 	for d in "${sdk_cache_root}" "${active_sdk_dir:-}"; do
 		[ -n "${d}" ] || continue
 		find "${d}" -maxdepth 4 -type f \( -name 'private-key.pem' -o -name 'key-build' -o -name 'key-build.pub' \) -delete 2>/dev/null || true
@@ -129,47 +131,26 @@ yaml_field() {
 	' "$2"
 }
 
-# 用固定公钥校验 apk 的包签名。信任目录里只有固定公钥，所以 adbdump 的签名行
-# 显示 OK 当且仅当这个包由固定密钥签名；未签名或被别的密钥签名都不成立。
-apk_sig_fixed() {
-	"${apk_bin}" --keys-dir "${trust_dir}" adbdump "$1" 2>/dev/null | grep -q '^[[:space:]]*# sig .*: OK$'
-}
-
-# 保证收集好的 apk 带固定密钥签名。设备安装本地 .apk 时校验的是包自身的签名，
-# 而 SDK 是否逐包签名取决于分支：main 在 CONFIG_SIGN_EACH_PACKAGE 下用注入的
-# 密钥签；25.12 只签包索引，产出的 .apk 没有签名。三种情况分开处理：
-#   已由固定密钥签名 → 放行；
-#   未签名 → 用固定私钥补签，再校验；
-#   被别的密钥签过 → 注入失败，不能靠追加签名掩盖，直接失败。
-# before_dump 是补签前的 adbdump 输出，用来确认补签没有改动包的内容。
-ensure_apk_signed() {
+# 已有签名交给后续 apk verify 检查，避免补签掩盖 SDK 使用了其他密钥。
+# before_dump 保存原包的元数据和块布局。
+sign_apk_if_needed() {
 	local name="$1" apk_out="$2" before_dump="$3"
 	local log="${work_dir}/adbsign-${name}.log" after_dump="${work_dir}/meta-${name}-signed.yaml"
-	if apk_sig_fixed "${apk_out}"; then
-		note "[${name}] apk 已由固定密钥签名，校验通过"
+	if grep -q '^[[:space:]]*# sig ' "${before_dump}"; then
+		note "[${name}] apk 已含签名，验证原包"
 		return
 	fi
-	# 有没有签名块以当前文件为准，现读一次：不带信任密钥的 adbdump 对每个
-	# 签名块都会输出一行 "# sig …" 注释。
-	if "${apk_bin}" adbdump "${apk_out}" 2>/dev/null | grep -q '^[[:space:]]*# sig '; then
-		fail "[${name}] apk 被 SDK 的另一把密钥签名：固定签名密钥注入失败"
-	fi
 	step "[${name}] SDK 未逐包签名，用固定密钥补签 $(basename "${apk_out}")"
-	# 未签名的包不受信任，adbsign 读取时需要 --allow-untrusted。
-	# adbsign 的结果既不能信它的退出码，也不能信它"失败就不动原文件"。实测
-	# （apk-tools 3.0.5，OpenWrt 25.12 所用的版本）：漏掉 --allow-untrusted 时它
-	# 打印 "UNTRUSTED signature" 却以 0 退出，并且把原包换成只剩元数据的残包；
-	# 而残包照样能签出一个可以通过校验的签名。所以补签之后要过两道闸：
-	# 签名能被固定公钥校验，且包的内容与补签前相比只多出签名块。
-	"${apk_bin}" --allow-untrusted adbsign --sign-key "${signing_priv}" "${apk_out}" >"${log}" 2>&1 || true
-	apk_sig_fixed "${apk_out}" \
-		|| fail "[${name}] 用固定密钥补签后仍通不过固定公钥校验，拒绝发布。adbsign 输出：$(tr '\n' ' ' <"${log}")"
+	# apk-tools 3.0.5 的 adbsign 有时在失败并丢弃数据块时仍返回 0。
+	# 比较元数据与块布局，随后由 apk verify 读取各文件并校验内容。
+	"${apk_bin}" --allow-untrusted adbsign --sign-key "${signing_priv}" "${apk_out}" >"${log}" 2>&1 \
+		|| fail "[${name}] apk 补签失败：$(tr '\n' ' ' <"${log}")"
 	"${apk_bin}" adbdump "${apk_out}" >"${after_dump}" 2>/dev/null \
 		|| fail "[${name}] 补签后读不出包内容。adbsign 输出：$(tr '\n' ' ' <"${log}")"
 	if ! cmp -s <(grep -v '^[[:space:]]*# sig ' "${after_dump}") "${before_dump}"; then
 		fail "[${name}] 补签改动了包的内容：元数据或数据块与补签前不一致，拒绝发布。adbsign 输出：$(tr '\n' ' ' <"${log}")"
 	fi
-	note "[${name}] 已用固定密钥补签：签名通过固定公钥校验，包内容与补签前一致"
+	note "[${name}] 补签前后的元数据与数据块布局一致"
 }
 
 pkg_version="$(sed -n 's/^PKG_VERSION:=//p' "${repo_dir}/Makefile")"
@@ -254,7 +235,7 @@ build_one() {
 	local name="$1" sdk_base="$2" fmt="$3"
 	local sdk_work="${work_dir}/${name}" sdk_cache="${sdk_cache_root}/${name}"
 	local archive="" sdk_dir="" found="" archive_sig="" sdk_sig="" feeds_stamp=""
-	local arch_dir="bin/packages/${arch}" expected="" apk_out="" meta_yaml=""
+	local arch_dir="bin/packages/${arch}" expected="" apk_out="" meta_yaml="" verify_log=""
 	local pkg_roots="" pkg_root_count=0 checked=0 pairs="" src_rel packed_rel src packed
 
 	step "[${name}] 构建 ${fmt}（SDK 源：${sdk_base}）"
@@ -438,7 +419,11 @@ EOF
 			|| fail "[${name}] apk 元数据里的版本是「$(yaml_field version "${meta_yaml}")」，期望 ${pkg_version}-r${pkg_release}"
 		note "[${name}] apk 元数据：$(yaml_field name "${meta_yaml}") $(yaml_field version "${meta_yaml}") / arch $(yaml_field arch "${meta_yaml}")"
 
-		ensure_apk_signed "${name}" "${apk_out}" "${meta_yaml}"
+		sign_apk_if_needed "${name}" "${apk_out}" "${meta_yaml}"
+		verify_log="${work_dir}/verify-${name}.log"
+		"${apk_bin}" --keys-dir "${trust_dir}" verify "${apk_out}" >"${verify_log}" 2>&1 \
+			|| fail "[${name}] apk 签名或文件完整性校验失败：$(tr '\n' ' ' <"${verify_log}")"
+		note "[${name}] apk 签名与文件内容通过校验"
 	fi
 
 	# ---- 断言 2/3：进包的 fm350d 是 aarch64 可执行文件
@@ -525,8 +510,8 @@ cmp -s "${derived_pub}" "${fixed_pub_key}" \
 	|| fail "FM350_APK_SIGNING_KEY 与仓库 keys/fm350-package-signing.pem 不匹配"
 note "固定签名密钥校验通过：私钥 ← Secret，公钥 ← 仓库（sha256 $(sha256sum "${fixed_pub_key}" | awk '{print $1}')）"
 
-# 信任目录里只放固定公钥：apk_sig_fixed 据此判定产物是否由固定密钥签名
-mkdir -p "${trust_dir}"
+# apk verify 只信任当前构建写入的固定公钥。
+trust_dir="$(mktemp -d "${work_dir}/apk-trust-keys.XXXXXX")"
 cp -f "${fixed_pub_key}" "${trust_dir}/"
 
 # ---------------------------------------------------------------- 主流程
@@ -539,7 +524,6 @@ build_one "ipk" "${sdk_ipk}" ipk
 
 # 清理工作目录里的私钥，避免残留在 runner 磁盘
 rm -f "${signing_priv}" "${derived_pub}"
-rm -rf "${trust_dir}"
 
 # ---------------------------------------------------------------- 汇总校验
 

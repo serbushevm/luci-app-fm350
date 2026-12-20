@@ -45,39 +45,33 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: 解析发布版本
+      - name: 校验发布版本与文档
         id: ver
         env:
           INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
           set -euo pipefail
-          if [ -n "${INPUT_VERSION}" ]; then
-            VERSION="${INPUT_VERSION}"
-          elif [ "${GITHUB_REF#refs/tags/}" != "${GITHUB_REF}" ]; then
-            # 前缀判断不能写成 [ "$GITHUB_REF" = "refs/tags/"* ]：单中括号里的右侧
-            # 不做通配符匹配，那样写永远不成立，版本会悄悄回落到 Makefile，
-            # 「tag 必须与 PKG_VERSION 一致」的闸门也就形同虚设。
-            VERSION="${GITHUB_REF_NAME#v}"
-          else
-            VERSION="$(sed -n 's/^PKG_VERSION:=//p' Makefile)"
-          fi
-          VERSION="${VERSION#v}"
-          echo "version=${VERSION}" >>"$GITHUB_OUTPUT"
-          echo "tag=v${VERSION}" >>"$GITHUB_OUTPUT"
-          echo "解析结果：版本 ${VERSION} / 标签 v${VERSION}"
-
-      - name: 校验版本与文档
-        # 发布前两道闸：tag 必须与 Makefile 的 PKG_VERSION 一致；CHANGELOG
-        # 必须有对应段落。约定是"发布即同步文档"，这里把它变成硬门禁，
-        # 避免出现"Release 有包、CHANGELOG 里查不到这一版"的情况。
-        run: |
-          set -euo pipefail
           version="$(sed -n 's/^PKG_VERSION:=//p' Makefile)"
           release="$(sed -n 's/^PKG_RELEASE:=//p' Makefile)"
-          test "${{ steps.ver.outputs.version }}" = "${version}" \
-            || { echo "::error::tag 版本 ${{ steps.ver.outputs.version }} 与 PKG_VERSION ${version} 不一致"; exit 1; }
-          grep -qF "## ${version}-r${release}" CHANGELOG.md \
+          [ -n "${version}" ] && [ -n "${release}" ] \
+            || { echo "::error::Makefile 缺少 PKG_VERSION 或 PKG_RELEASE"; exit 1; }
+          tag="v${version}"
+          case "${GITHUB_REF}" in
+            refs/tags/*)
+              [ "${GITHUB_REF}" = "refs/tags/${tag}" ] \
+                || { echo "::error::发布标签必须与 ${tag} 完全一致"; exit 1; }
+              ;;
+            *)
+              if [ -n "${INPUT_VERSION}" ] && [ "${INPUT_VERSION#v}" != "${version}" ]; then
+                echo "::error::输入版本必须与 PKG_VERSION ${version} 一致"
+                exit 1
+              fi
+              ;;
+          esac
+          grep -qF "## ${version}-r${release} (" CHANGELOG.md \
             || { echo "::error::CHANGELOG.md 缺少 ${version}-r${release} 段落"; exit 1; }
+          # 发布输出只使用已校验的 Makefile 值，不转发事件输入。
+          printf 'version=%s\ntag=%s\n' "${version}" "${tag}" >>"$GITHUB_OUTPUT"
           echo "版本与文档检查通过：${version}-r${release}"
 
       - name: 计算 OpenWrt SDK 缓存键
@@ -176,10 +170,10 @@ jobs:
         if: steps.ver.outputs.version != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          VERSION: ${{ steps.ver.outputs.version }}
         run: |
           set -euo pipefail
-          TAG="${{ steps.ver.outputs.tag }}"
-          VERSION="${{ steps.ver.outputs.version }}"
           RELEASE="$(sed -n 's/^PKG_RELEASE:=//p' Makefile)"
           [ -n "${RELEASE}" ] || { echo "::error::Makefile 缺少 PKG_RELEASE"; exit 1; }
           if gh release view "${TAG}" >/dev/null 2>&1; then
