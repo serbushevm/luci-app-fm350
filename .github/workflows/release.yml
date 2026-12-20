@@ -24,12 +24,22 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    # 双 SDK（SNAPSHOT→apk + 24.10.3→ipk）下载与编译耗时更长，超时放宽到 300 分钟
+    # SDK 首次使用时要下载解压、拉取 feeds，并先把 luci-base 等依赖编出来；
+    # 两份 SDK 串行执行，耗时较长，超时放宽到 300 分钟
     timeout-minutes: 300
     env:
-      # 与 scripts/build-release.sh 默认值保持一致；计算缓存键与构建共用
-      FM350_SDK_SNAPSHOT: https://downloads.immortalwrt.org/snapshots/targets/mediatek/filogic
-      FM350_SDK_2410: https://downloads.immortalwrt.org/releases/24.10.3/targets/mediatek/filogic
+      # 目标设备 Raspberry Pi 5：OpenWrt 目标 bcm27xx / bcm2712，包架构 aarch64_cortex-a76。
+      # fm350d 是通用的 aarch64 静态二进制，但包元数据带着架构，设备只接受自己架构的包，
+      # 所以必须用 bcm27xx/bcm2712 的 SDK 打包。换设备时下面五行一起改：
+      # 目标 / 子目标 / 架构取自 target/linux/<目标>/<子目标>/target.mk，SDK 换成该设备的目录。
+      # 与 scripts/build-release.sh 的默认值保持一致；计算缓存键与构建共用同一组变量。
+      FM350_TARGET: bcm27xx
+      FM350_SUBTARGET: bcm2712
+      FM350_ARCH: aarch64_cortex-a76
+      # 两份 OpenWrt 稳定版 SDK：25.12.x 只用 apk，出 apk 包；24.10.x 只用 opkg，出 ipk 包。
+      # 稳定版 SDK 的文件名与 sha256 固定，缓存可以跨多次发版复用；出新补丁版本时改这两行。
+      FM350_SDK_APK: https://downloads.openwrt.org/releases/25.12.7/targets/bcm27xx/bcm2712
+      FM350_SDK_IPK: https://downloads.openwrt.org/releases/24.10.8/targets/bcm27xx/bcm2712
       # GitHub 托管 ubuntu-24.04 runner 的缓存目录（actions/cache 与脚本共用）
       FM350_CACHE_DIR: /home/runner/.cache/fm350
     steps:
@@ -43,7 +53,10 @@ jobs:
           set -euo pipefail
           if [ -n "${INPUT_VERSION}" ]; then
             VERSION="${INPUT_VERSION}"
-          elif [ "${GITHUB_REF}" = "refs/tags/"* ]; then
+          elif [ "${GITHUB_REF#refs/tags/}" != "${GITHUB_REF}" ]; then
+            # 前缀判断不能写成 [ "$GITHUB_REF" = "refs/tags/"* ]：单中括号里的右侧
+            # 不做通配符匹配，那样写永远不成立，版本会悄悄回落到 Makefile，
+            # 「tag 必须与 PKG_VERSION 一致」的闸门也就形同虚设。
             VERSION="${GITHUB_REF_NAME#v}"
           else
             VERSION="$(sed -n 's/^PKG_VERSION:=//p' Makefile)"
@@ -69,22 +82,24 @@ jobs:
 
       - name: 计算 OpenWrt SDK 缓存键
         # 以两份 SDK 的 sha256sums 中对应 archive 行的联合哈希作为键：
-        # 快照更新/文件名更换会自动换 key；旧 key 缓存不会误用旧 SDK。
+        # SDK 更新/文件名更换会自动换 key；旧 key 缓存不会误用旧 SDK。
+        # SDK 包名同时认 OpenWrt 与 ImmortalWrt 两种前缀。
         id: sdk-key
         run: |
           set -euo pipefail
           fetch_sig_line() {
             local base="$1" sums name line
             sums="$(curl -fsSL "${base}/sha256sums")"
-            name="$(printf '%s\n' "${sums}" | awk '/immortalwrt-sdk-.*Linux-x86_64\.tar\.zst$/ { print $2; exit }' | sed 's/^\*//')"
+            name="$(printf '%s\n' "${sums}" | awk '/(openwrt|immortalwrt)-sdk-.*Linux-x86_64\.tar\.zst$/ { print $2; exit }' | sed 's/^\*//')"
             [ -n "${name}" ] || { echo "::error::无法从 ${base}/sha256sums 解析 SDK 包名" >&2; exit 1; }
             line="$(printf '%s\n' "${sums}" | awk -v f="${name}" '$2==f || $2=="*"f { print $0; exit }')"
             [ -n "${line}" ] || { echo "::error::无法从 ${base}/sha256sums 取得 ${name} 的校验行" >&2; exit 1; }
             printf '%s' "${line}"
           }
-          s1="$(fetch_sig_line "${FM350_SDK_SNAPSHOT}")"
-          s2="$(fetch_sig_line "${FM350_SDK_2410}")"
-          key="fm350-sdk-v1-$(printf '%s\n%s\n' "${s1}" "${s2}" | sha256sum | awk '{print $1}' | cut -c1-32)"
+          s1="$(fetch_sig_line "${FM350_SDK_APK}")"
+          s2="$(fetch_sig_line "${FM350_SDK_IPK}")"
+          # v2：缓存目录内的子目录改为 apk / ipk，目标也换成 Raspberry Pi 5，不能复用 v1 的旧缓存
+          key="fm350-sdk-v2-$(printf '%s\n%s\n' "${s1}" "${s2}" | sha256sum | awk '{print $1}' | cut -c1-32)"
           echo "key=${key}" >> "${GITHUB_OUTPUT}"
           echo "OpenWrt SDK 缓存键：${key}"
 

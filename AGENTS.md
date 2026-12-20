@@ -44,7 +44,7 @@ sh scripts/test_ru_defaults.sh                        # UCI 迁移与失败重�
 - 改动 `root/usr/share/rpcd/ucode/fm350.uc` 后执行 `ucode -s root/usr/share/rpcd/ucode/fm350.uc`（设备 ucode 不一定支持 `-c`）。
 - `rust/Cargo.toml` 已对 `serialport` 关闭默认 feature（不使用 libudev 端口枚举，端口由 `at::port` 扫描 sysfs）；CI 仍保留 `pkg-config libudev-dev` 安装步骤作为兼容保险，本地缺它通常不影响测试。
 - 本地工具链需较新的 stable：`Cargo.lock` 锁定的 `tokio 1.54` 要求 rustc ≥ 1.85，旧工具链（如 1.79）在 `--locked` 下会直接报错。用 `rustup toolchain install <版本>` 另装一个工具链、以 `cargo +<版本>` 运行即可，不必改动默认工具链。macOS 上 `modem::info::tests::firmware_cache_is_shared_by_info_and_status_and_reset_on_reconnect` 使用的伪终端不支持设置波特率（ENOTTY），该平台的测试配置用 `baudrate: 0` 跳过设置，不影响实际串口。
-- Rust 发布档交叉编译走 `rust-lld` 静态链接 `aarch64-unknown-linux-musl`；`scripts/build-release.sh` 只在 CI/Linux 上运行，需要两个 ImmortalWrt SDK：`snapshots/targets/mediatek/filogic`（apk）与 `24.10.3/targets/mediatek/filogic`（ipk）。
+- Rust 发布档交叉编译走 `rust-lld` 静态链接 `aarch64-unknown-linux-musl`；`scripts/build-release.sh` 只在 CI/Linux 上运行，面向 Raspberry Pi 5（OpenWrt 目标 `bcm27xx/bcm2712`，包架构 `aarch64_cortex-a76`），需要两个 OpenWrt 稳定版 SDK：`releases/25.12.7/targets/bcm27xx/bcm2712`（apk）与 `releases/24.10.8/targets/bcm27xx/bcm2712`（ipk）。目标 / 子目标 / 架构由 `FM350_TARGET` / `FM350_SUBTARGET` / `FM350_ARCH` 给出，SDK 目录由 `FM350_SDK_APK` / `FM350_SDK_IPK` 覆盖；换设备时三者与 SDK 必须一起改——`fm350d` 对所有 aarch64 设备是同一个二进制，但包架构写进元数据，设备只接受自己架构的包（给 mediatek/filogic 的 `aarch64_cortex-a53` 包装不上 Pi 5）。
 - `rust/target/`、`dist-release/` 不入库。
 
 ### CI 与 Release 实际流程
@@ -54,10 +54,11 @@ sh scripts/test_ru_defaults.sh                        # UCI 迁移与失败重�
   - `rust-tests`：`cargo fmt --check`、`cargo clippy --all-targets -- -D warnings`、`cargo test --locked`、`aarch64-unknown-linux-musl` release 交叉编译校验。
   - 同一分支新推送会取消旧运行（`cancel-in-progress: true`）。
 - **`.github/workflows/release.yml`**（tag `v*` 或手动 `workflow_dispatch`，输入 `version` 可选）
-  - 校验发布版本与 `PKG_VERSION` 一致、`CHANGELOG.md` 存在 `## <PKG_VERSION>-r<PKG_RELEASE>` 段落。
-  - 以两份 SDK 的 `sha256sums` 联合哈希作为 OpenWrt SDK 缓存键，`actions/cache/restore@v6` / `save@v6` 缓存 `FM350_CACHE_DIR/sdk`；Rust 编译缓存由 `actions-rust-lang/setup-rust-toolchain@v2` 的 `cache: true` 负责。
-  - `build-release.sh` 用固定私钥签名 apk（私钥来自 GitHub Secret `FM350_APK_SIGNING_KEY`，仓库仅保存公钥 `keys/fm350-package-signing.pem`）；缓存保存前与脚本退出 trap 都会清理 `private-key.pem` / `key-build*`。
-  - 产物：`luci-app-fm350-<ver>-r<rel>.apk`（SNAPSHOT）、`luci-app-fm350_<ver>-r<rel>_aarch64_cortex-a53.ipk`（24.10.3）、`SHA256SUMS`、`openwrt-sdk-build.pem`；同一 Release tag（如 `v1.2.0`）下会清理旧 `rN` 资产，只保留最新 Release 包。
+  - 校验发布版本与 `PKG_VERSION` 一致、`CHANGELOG.md` 存在 `## <PKG_VERSION>-r<PKG_RELEASE>` 段落。tag 触发时版本取自 tag 名；判断 `refs/tags/` 前缀用参数展开或 `case`，不能写 `[ "$x" = "refs/tags/"* ]`——单中括号不做通配符匹配，那样写永远不成立，版本会悄悄回落到 Makefile，这道闸门也就失效。
+  - 以两份 SDK 的 `sha256sums` 联合哈希作为 OpenWrt SDK 缓存键，`actions/cache/restore@v6` / `save@v6` 缓存 `FM350_CACHE_DIR/sdk`；Rust 编译缓存由 `actions-rust-lang/setup-rust-toolchain@v2` 的 `cache: true` 负责。两份 SDK 取自稳定版，补丁版本不变时键不变，缓存可跨发版复用。
+  - `build-release.sh` 用固定私钥签名 apk（私钥来自 GitHub Secret `FM350_APK_SIGNING_KEY`，仓库仅保存公钥 `keys/fm350-package-signing.pem`）；缓存保存前与脚本退出 trap 都会清理 `private-key.pem` / `key-build*`。OpenWrt 25.12 只用这把密钥签包索引、不逐包签名（逐包签名是 main 的 `CONFIG_SIGN_EACH_PACKAGE`），所以脚本在收集产物后用 SDK 自带的 `apk` 处理签名：`adbdump` 配合只放固定公钥的 `--keys-dir` 校验，已由固定密钥签名则放行，未签名则 `adbsign --sign-key` 补签，被别的密钥签过则失败，最后再以固定公钥复核。`adbsign` 出错时也可能以 0 退出，还会把原包换成只剩元数据的残包，而残包照样签得出有效签名——所以它之后必须同时满足"签名通过固定公钥校验"与"补签后的 `adbdump` 输出去掉 `# sig` 行后与补签前逐字节一致"，不能只看退出码或签名。
+  - 脚本断言 `defconfig` 之后选中了 `CONFIG_TARGET_<目标>_<子目标>`、产物位于 `bin/packages/<架构>/` 且文件名与 `PKG_VERSION` / `PKG_RELEASE` 一致，apk 元数据（`adbdump`）里的 `arch` / `name` / `version` 与期望相符。
+  - 产物：`luci-app-fm350-<ver>-r<rel>.apk`（OpenWrt 25.12）、`luci-app-fm350_<ver>-r<rel>_aarch64_cortex-a76.ipk`（OpenWrt 24.10）、`SHA256SUMS`、`openwrt-sdk-build.pem`；同一 Release tag（如 `v1.2.0`）下会清理旧 `rN` 资产，只保留最新 Release 包。
 - **Actions 版本约束**：所有 action 必须使用 Node.js 24 原生版本：`actions/checkout@v7`、`actions/upload-artifact@v7`、`actions/download-artifact@v8`、`actions/cache/restore@v6` / `actions/cache/save@v6`、`actions-rust-lang/setup-rust-toolchain@v2`。禁止回退到任何 Node 20 版本（`static-checks` 会拦截旧主版本）。
 - **版本同步**：任何进入 `main` 的运行时/界面/构建改动需提升 `Makefile` 的 `PKG_RELEASE`，在 `CHANGELOG.md` 顶部新增 `## <PKG_VERSION>-r<PKG_RELEASE> (日期)` 段落，并同步 `compat.js` 的 `MT5700_UI_VERSION = '<PKG_VERSION>-r<PKG_RELEASE>'`。仅改 `AGENTS.md` 等纯维护文档可豁免版本提升，但不要破坏 CI 现有版本一致性检查。
 
