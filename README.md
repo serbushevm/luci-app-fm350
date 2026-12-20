@@ -81,16 +81,30 @@
 
 ### Первый выпуск в форке
 
-1. Сгенерируйте собственную пару ключей из корня репозитория. Команды создадут закрытый ключ во временной папке вне репозитория и запишут публичный ключ в `keys/fm350-package-signing.pem`.
+1. Из корня репозитория сгенерируйте пару ключей. Оба PEM-файла появятся рядом во временной папке вне репозитория. Последняя команда выведет путь к папке.
 
    ```sh
-   fm350_signing_dir="$(mktemp -d)"
-   openssl ecparam -name prime256v1 -genkey -noout -out "$fm350_signing_dir/key.pem"
-   openssl ec -in "$fm350_signing_dir/key.pem" -pubout -out keys/fm350-package-signing.pem
+   fm350_signing_dir="$(mktemp -d /tmp/fm350-signing.XXXXXX)" && (
+     umask 077
+     openssl ecparam -name prime256v1 -genkey -noout \
+       -out "$fm350_signing_dir/fm350-package-signing-private.pem" &&
+     openssl ec -in "$fm350_signing_dir/fm350-package-signing-private.pem" \
+       -pubout -out "$fm350_signing_dir/fm350-package-signing.pem"
+   ) && printf '%s\n' "$fm350_signing_dir"
    ```
 
-2. В настройках Actions форка создайте секрет репозитория `FM350_APK_SIGNING_KEY` и вставьте в него полное содержимое `key.pem`, включая строки `BEGIN` и `END`. Секреты исходного репозитория при форке не копируются. В коммит добавьте только публичный ключ. Сборка остановится, если секрет отсутствует или полученный из него публичный ключ отличается от файла в репозитории. [Создание секрета в GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-a-repository)
-3. После отправки коммита с публичным ключом запустите **Actions → Build Release → Run workflow** из основной ветки форка. Оставьте поле `version` пустым, чтобы workflow взял `1.2.0` из `PKG_VERSION` и опубликовал Release `v1.2.0`. Другой способ запуска — отправить тег `v1.2.0`, указывающий на этот коммит. Имя тега должно точно совпадать с `v<PKG_VERSION>`. [Ручной запуск workflow в GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+2. В настройках форка откройте **Settings → Secrets and variables → Actions → New repository secret**. Назовите секрет `FM350_APK_SIGNING_KEY` и вставьте полное содержимое `fm350-package-signing-private.pem`, включая строки `-----BEGIN EC PRIVATE KEY-----` и `-----END EC PRIVATE KEY-----`. На macOS можно скопировать файл командой `pbcopy < "$fm350_signing_dir/fm350-package-signing-private.pem"`. Секреты исходного репозитория при форке не копируются. [Создание секрета в GitHub Actions](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-a-repository)
+
+3. После сохранения секрета скопируйте публичный ключ в репозиторий и удалите временный закрытый ключ. Выполните команды в том же терминале, чтобы использовать путь из первого шага.
+
+   ```sh
+   cp "$fm350_signing_dir/fm350-package-signing.pem" keys/fm350-package-signing.pem &&
+   rm "$fm350_signing_dir/fm350-package-signing-private.pem"
+   ```
+
+   Из двух ключей добавьте в коммит только `keys/fm350-package-signing.pem`. При сборке публичный ключ, полученный из секрета, должен совпадать с этим файлом.
+
+4. После отправки коммита с публичным ключом запустите **Actions → Build Release → Run workflow** из основной ветки форка. Оставьте поле `version` пустым, чтобы workflow взял `1.2.0` из `PKG_VERSION` и опубликовал Release `v1.2.0`. Другой способ запуска — отправить тег `v1.2.0`, указывающий на этот коммит. Имя тега должно точно совпадать с `v<PKG_VERSION>`. [Ручной запуск workflow в GitHub Actions](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 
 После успешной сборки скачайте пакет и `SHA256SUMS` из Releases форка. Для установки `.apk` возьмите `openwrt-sdk-build.pem` из того же выпуска и выполните на Pi 5 в каталоге со скачанными файлами. Пока ключ форка остаётся прежним, для следующих выпусков повторный импорт не нужен.
 
